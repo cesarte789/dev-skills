@@ -28,7 +28,8 @@ found_terms() {
   [ "$status" -eq 0 ]
 }
 if [ -f "$private_terms" ]; then
-  terms="$(sed -e 's/\r$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$private_terms")"
+  # A leading UTF-8 byte-order mark would glue itself to the first term.
+  terms="$(sed -e $'1s/^\xef\xbb\xbf//' -e 's/\r$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$private_terms")"
   term_args=()
   while IFS= read -r term; do
     [ -n "$term" ] && term_args+=(-e "$term")
@@ -41,9 +42,20 @@ if [ -f "$private_terms" ]; then
     fi
     paths_and_messages="$(
       git -c core.quotePath=false ls-files --cached --others --exclude-standard | sed 's|^|path: |'
+      # git grep reads regular files only, and a symlink's content is its
+      # target path, which a push publishes: list each link's target.
+      git ls-files -z --cached --others --exclude-standard | while IFS= read -r -d '' file; do
+        if [ -L "$file" ]; then printf 'link: %s -> %s\n' "$file" "$(readlink -- "$file")"; fi
+      done
       git rev-parse --abbrev-ref HEAD | sed 's|^|branch: |'
       for rev in ${revs[@]+"${revs[@]}"}; do
         git -c core.quotePath=false ls-tree -r --name-only "$rev" | sed "s|^|$rev path: |"
+        git ls-tree -r -z "$rev" | while IFS= read -r -d '' entry; do
+          meta="${entry%%$'\t'*}"
+          if [ "${meta%% *}" = 120000 ]; then
+            printf '%s link: %s -> %s\n' "$rev" "${entry#*$'\t'}" "$(git cat-file -p "${meta##* }")"
+          fi
+        done
         git log -1 --format='%B%n%an <%ae>%n%cn <%ce>' "$rev" | sed "s|^|$rev message: |"
       done
     )"
