@@ -23,12 +23,20 @@ jobs:
           python-version: "3.12"
       - run: npm install -g @anthropic-ai/claude-code && pip install pyyaml
       - name: scripts/check.sh
-        # PRs compare against their base; pushes to main against the previous tip,
-        # which a branch creation or force-push can leave out of the clone.
+        # PRs compare against the first parent of the merge commit that
+        # actions/checkout checked out: the base branch's tip the merge was built
+        # on. github.event.pull_request.base.sha can be an older commit, whose
+        # version another PR's bump already beat. Pushes to main compare against
+        # the previous tip, which a branch creation or force-push can leave out
+        # of the clone.
         run: |
-          base="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if [ "${{ github.event_name }}" = push ] && ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-            echo "::warning::previous tip $base is not in the clone; skipping the version-bump check"
-            base=
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            base="$(git rev-parse --verify 'HEAD^1^{commit}')"
+          else
+            base="${{ github.event.before }}"
+            if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              echo "::warning::previous tip $base is not in the clone; skipping the version-bump check"
+              base=
+            fi
           fi
           scripts/check.sh $base
