@@ -69,8 +69,21 @@ sweep resolves. Default **5**. This is the safety stop on a sweep that merges to
 
 ## 1. Sync
 
-Make sure local `<default>` is current, so every issue is vetted — and every fix
-branches off — the landed state:
+Check the tree once, before anything else, in both modes:
+
+```bash
+git status --porcelain
+```
+
+If it lists anything, **stop the sweep** and report the paths it listed. Every
+issue's `polish-pr` needs a clean tree in this checkout, and stops on a file
+that is not its PR's, so a sweep on a dirty checkout would strand one draft PR
+per run. Read and change no issue first, and leave the checkout as it is: no
+checkout, no pull. The report for this ending holds the paths and nothing
+else of the Report section, which describes a sweep that started.
+
+Then make sure local `<default>` is current, so every issue is vetted — and
+every fix branches off — the landed state:
 
 ```bash
 git checkout <default> && git pull --ff-only
@@ -191,19 +204,18 @@ or as outside the working directory, and an unattended lane cannot answer
 the permission prompt that follows.
 
 Claude Code keeps those worktrees under `.claude/worktrees/` inside the main
-checkout. The queue's `polish-pr` and `compound` need a clean tree there, and
-their `git add -A` must not stage a lane. So before the first lane starts, have
+checkout. The queue's `polish-pr` and `compound` need the clean tree stage 1
+checked for, and must never stage a lane. So before the first lane starts, have
 this clone's own exclude file ignore that directory, unless something already
 does:
 
 ```bash
 git check-ignore -q .claude/worktrees/ || { mkdir -p "$(dirname "$(git rev-parse --git-path info/exclude)")" && echo '/.claude/worktrees/' >> "$(git rev-parse --git-path info/exclude)"; }
 git check-ignore -q .claude/worktrees/
-git status --porcelain
 ```
 
-If the second `git check-ignore` fails, or `git status --porcelain` lists
-anything, run the sweep in sequential mode instead, and say why in the report. The exclude file is local to this clone and
+If the second `git check-ignore` fails, run the sweep in sequential mode
+instead, and say why in the report. The exclude file is local to this clone and
 never committed. If the first lane cannot be spawned
 with worktree isolation, run the sweep in sequential mode (stage 8) instead,
 and say why in the report.
@@ -483,8 +495,9 @@ candidate:
    code and then either implements, polishes and merges a PR, or closes the issue
    with a verdict comment.
 
-3. **Sync `<default>` again** (stage 1) before the next issue, so its vetting
-   sees whatever just landed.
+3. **Sync `<default>` again** (stage 1's second command; its tree check runs
+   once per sweep) before the next issue, so its vetting sees whatever just
+   landed.
 
 Each resolution merges to `<default>`, and the next issue is vetted against
 that updated `<default>`. That is what makes overlapping issues safe: a request
@@ -529,7 +542,8 @@ Summarize the whole sweep:
   Name every issue the queue deferred, and every one never attempted.
 - The totals: how many changes landed, how many issues were rejected, how many
   were skipped.
-- The stage and mode whose rule ended the sweep, e.g. stage 2: backlog clear;
+- The stage and mode whose rule ended the sweep, e.g. stage 1: dirty tree,
+  with the paths; stage 2: backlog clear;
   stage 6, lane mode: no issue left that can go; stage 7, lane mode:
   `stopped`; stage 8, sequential mode: cap reached, list exhausted or
   `stopped`.
@@ -542,4 +556,4 @@ the sweep, verbatim. In lane mode, they come from the `suggestion: ` lines
 lanes returned, the queue's `compound` runs, and every `resolve-issue` run in
 the deferred phase. In a consuming repo
 these are the only way a flaw in these skills reaches a human. End on
-`<default>`, synced to the last merge.
+`<default>`, synced to the last merge, unless stage 1 stopped the sweep.
