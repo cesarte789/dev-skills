@@ -298,10 +298,14 @@ Run the **generate-pr-from-issue** skill on the issue number. It branches off
 the issue.
 
 - If it opens a PR: capture the PR number and continue.
-- If it concludes on closer inspection that no code change is warranted: treat
-  that as a late rejection — go to **Stage 5** with its reasoning. Note that it
-  will already have commented on the issue itself; don't restate that comment,
-  just add what your vetting adds, then close the issue.
+- If it concludes on closer inspection that no code change is warranted, and
+  its comment saying so is on the issue: treat that as a late rejection — go to
+  **Stage 5** with its reasoning. Don't restate that comment, just add what
+  your vetting adds, then close the issue.
+- Any other ending — a `generate-pr-from-issue stopped: …` line, a
+  clarification request, an `issue comment not posted: …` line, or no PR for
+  any other reason: **stop** with outcome `stopped`, naming why. It is not a
+  verdict, so never close the issue on it.
 
 ## Stage 3 — Polish to merge-ready
 
@@ -502,7 +506,7 @@ maps to one of them:
     Stage 6 PR.
 - **`stopped`** — anything else: an open, unmerged PR already does the issue
   (Stage 1), the fresh reader of the issue could not be
-  spawned or gave no usable answer (Stage 1 or 1b), the rewrite stopped before preserving the original (Stage 1b), the evaluation ended without a verdict (Stage 1c), polish stopped without a clean result (Stage 3), the merge was blocked or
+  spawned or gave no usable answer (Stage 1 or 1b), the rewrite stopped before preserving the original (Stage 1b), the evaluation ended without a verdict (Stage 1c), `generate-pr-from-issue` ended with no PR and no posted no-change comment (Stage 2), polish stopped without a clean result (Stage 3), the merge was blocked or
   merged without closing the issue (Stage 4), the verdict comment failed to post
   and the issue is still open (Stage 5), or the comment-only PR was blocked, its
   CI was not green, or its diff touched more than comments (Stage 6). Name what
