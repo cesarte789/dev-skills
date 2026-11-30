@@ -40,6 +40,9 @@ Run the **generate-pr-from-issue** skill on the issue from Stage 1.
 
 - If it opens a PR: capture the PR number and continue.
 - If it determines no code change is warranted: **stop** and report.
+- Any other ending — a `generate-pr-from-issue stopped: …` line, a
+  clarification request, an `issue comment not posted: …` line, or no PR for
+  any other reason: **stop** and report why, with the issue left open.
 
 ## Stage 3 — Polish to merge-ready
 
