@@ -67,10 +67,10 @@ Run these stages in order. Capture the issue and PR numbers as you go.
      already proposed or turned down: say so, and list the open ones as work
      `resolve-issue` or `resolve-issues` can pick up.
    - Otherwise capture the issue number, and read the labels of the issue it
-     filed:
+     filed, with a REST call that works wherever `gh` does:
 
      ```bash
-     gh issue view <N> --json labels --jq '.labels[].name'
+     gh api 'repos/{owner}/{repo}/issues/<N>' --jq '.labels[].name'
      ```
 
    - If they include `removal-proposal`, it proposed deleting a whole feature
