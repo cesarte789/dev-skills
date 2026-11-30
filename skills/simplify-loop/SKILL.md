@@ -66,7 +66,17 @@ Run these stages in order. Capture the issue and PR numbers as you go.
      settling issues, the codebase is clean for now. Otherwise what is left is
      already proposed or turned down: say so, and list the open ones as work
      `resolve-issue` or `resolve-issues` can pick up.
-   - Otherwise capture the issue number.
+   - Otherwise capture the issue number, and read the labels of the issue it
+     filed:
+
+     ```bash
+     gh issue view <N> --json labels --jq '.labels[].name'
+     ```
+
+   - If they include `removal-proposal`, it proposed deleting a whole feature
+     instead of simplifying one: **stop the loop** and leave the issue open
+     for a human. The loop never deletes a feature on its own. Labels that
+     cannot be read stop the loop the same way.
 
 3. **Resolve.** Run the **resolve-issue** skill on that issue number. It vets
    the issue, implements it as a PR, polishes it and merges it — or closes it
@@ -86,10 +96,11 @@ Run these stages in order. Capture the issue and PR numbers as you go.
 Summarize the whole run: each iteration's issue and outcome with URLs — merged
 PR, or closed with a verdict (plus any comment-only PR it merged) — how many
 simplifications landed and how many proposals were rejected, the stage whose
-rule ended the loop (e.g. stage 2: `propose-issues` filed nothing; stage 3:
+rule ended the loop (e.g. stage 2: `propose-issues` filed nothing, or filed a
+removal proposal; stage 3:
 `resolve-issue` ended neither `merged` nor `rejected`; stage 4: cap reached),
-and anything left open (a PR that stalled in polish, a blocked merge,
-sub-issues from a split). After the per-iteration lines, list every guard PR
+and anything left open (a removal proposal, a PR that stalled in polish, a
+blocked merge, sub-issues from a split). After the per-iteration lines, list every guard PR
 `compound` opened during the run (or say none did), then each **Plugin
 suggestions** entry `resolve-issue` reported, verbatim: in a consuming
 repo these are the only way a flaw in these skills reaches a human. End on
