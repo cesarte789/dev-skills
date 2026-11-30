@@ -71,7 +71,7 @@ git checkout <default> && git pull --ff-only
 Snapshot the open issues once, at the start:
 
 ```bash
-gh issue list --state open --limit 100 --json number,title,url,createdAt,labels,assignees
+gh issue list --state open --limit 100 --json number,title,url,createdAt,labels,assignees,body,closedByPullRequestsReferences
 ```
 
 The snapshot is the work list for the whole run: issues filed *while* the sweep
@@ -82,12 +82,15 @@ with. `gh issue list` already excludes
 pull requests, so everything it returns is a candidate — minus these, which you
 skip and name in the report:
 
-- **Epics / tracking issues** — an issue whose body is a checklist of sub-issues
-  holds no code change of its own. Its sub-tasks are in the list on their own
+- **Epics / tracking issues** — an issue whose `body` in the snapshot is a
+  checklist of sub-issues holds no code change of its own. Its sub-tasks are in the list on their own
   merit; resolve those instead.
-- **Someone else's work in progress** — assigned to a person, or with an open PR
-  already set to close it (`gh pr list --state open --search 'closes #<N> in:body'`).
-  Resolving it underneath them wastes both efforts.
+- **Someone else's work in progress** — assigned to a person, or with a PR
+  already linked to close it: its `closedByPullRequestsReferences` in the
+  snapshot is not empty. That field holds the PRs GitHub links to the issue,
+  whichever closing keyword or hand-made link set them, so never search PR
+  text for the number instead. Resolving it underneath them wastes both
+  efforts.
 - **Explicitly held** — labelled to say so (`blocked`, `on-hold`, `wontfix`,
   `needs-discussion` or the repo's equivalent).
 
