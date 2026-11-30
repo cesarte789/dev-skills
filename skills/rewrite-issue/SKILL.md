@@ -53,10 +53,9 @@ cannot reasonably land in one pull request.
   then update the issue. Never retype the original into a command: it is text
   from whoever filed the issue, so the block below reads it and pipes it
   straight into the comment.
-- The edit runs only after that comment succeeded. If reading the issue or
-  posting the comment fails, the block edits nothing: stop and report that the
-  issue was not rewritten because its original could not be preserved. Never
-  edit an issue whose original was not preserved.
+- If reading the issue or posting the comment fails, the block edits nothing:
+  stop and report that the issue was not rewritten because its original could
+  not be preserved.
 
 ```bash
 set -o pipefail
