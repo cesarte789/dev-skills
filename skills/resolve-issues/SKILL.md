@@ -327,7 +327,7 @@ git checkout <default> && git pull --ff-only && git fetch --prune
 To close a PR below, comment first, then close it without a body:
 
 ```bash
-gh pr comment <PR> --body-file - <<'NOTE'
+gh pr comment <PR> --body-file - <<'NOTE' &&
 <why the queue closed it>
 NOTE
 gh pr close <PR> --delete-branch
