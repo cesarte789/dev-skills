@@ -78,7 +78,9 @@ git status --porcelain
 If it lists anything, **stop the sweep** and report the paths it listed. Every
 issue's `polish-pr` needs a clean tree in this checkout, and stops on a file
 that is not its PR's, so a sweep on a dirty checkout would strand one draft PR
-per run. Read and change no issue first.
+per run. Read and change no issue first, and leave the checkout as it is: no
+checkout, no pull. The report for this ending holds the paths and nothing
+else of the Report section, which describes a sweep that started.
 
 Then make sure local `<default>` is current, so every issue is vetted — and
 every fix branches off — the landed state:
@@ -532,8 +534,7 @@ and list their paths in the report.
 Summarize the whole sweep:
 
 - How many issues the snapshot held and how many became candidates.
-- Which mode ran (lane or sequential) and why: the probe's result. A sweep
-  that stage 1 stopped ran in neither.
+- Which mode ran (lane or sequential) and why: the probe's result.
 - In lane mode, the lanes and the overlap pairs that formed them, or that
   planning gave no usable answer and every candidate shared one lane.
 - Per candidate: its number, title and outcome, with URLs. The outcome is
@@ -555,4 +556,4 @@ the sweep, verbatim. In lane mode, they come from the `suggestion: ` lines
 lanes returned, the queue's `compound` runs, and every `resolve-issue` run in
 the deferred phase. In a consuming repo
 these are the only way a flaw in these skills reaches a human. End on
-`<default>`, synced to the last merge.
+`<default>`, synced to the last merge, unless stage 1 stopped the sweep.
