@@ -93,11 +93,12 @@ skip and name in the report:
   efforts. A session that cannot fetch that field (it needs GitHub's GraphQL
   API, which the MCP tools and some sessions lack) reads each issue's
   timeline instead:
-  `gh api 'repos/{owner}/{repo}/issues/<N>/timeline?per_page=100'`. There, an
-  open pull request that cross-references the issue (a `cross-referenced`
-  event whose `source.issue` is an open pull request) counts as linked. An
-  issue whose links cannot be read either way is skipped, never assumed
-  free.
+  `gh api 'repos/{owner}/{repo}/issues/<N>/timeline?per_page=100&page=1'`.
+  Read every page: raise `page` until one comes back with fewer than 100
+  events, because the newest events are on the last page. There, an open pull
+  request that cross-references the issue (a `cross-referenced` event whose
+  `source.issue` is an open pull request) counts as linked. An issue whose
+  links cannot be read in full either way is skipped, never assumed free.
 - **Explicitly held** — labelled to say so (`blocked`, `on-hold`, `wontfix`,
   `needs-discussion` or the repo's equivalent).
 
