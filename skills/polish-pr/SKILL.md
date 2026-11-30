@@ -30,9 +30,11 @@ another way the session offers: a `gh api` REST call, or the GitHub MCP tools
 (`mcp__github__*`). Whatever stands in for a command keeps its conditions: a
 merge stays pinned to the reviewed commit (`sha` on the REST merge call,
 `expectedHeadSha` on the MCP tool), CI that cannot be read in full is never
-green, and a list is read in full, without pull requests where the command
-excluded them. An operation with no stand-in is unavailable: never improvise
-it, and stop on an outcome this skill's callers already handle.
+green, and a list holds what the command's own list would: every page up to the
+command's limit, without pull requests where the command excluded them. An
+operation with no stand-in is unavailable: never improvise it. Do what this
+skill says for an operation that is unavailable or failed; where it says
+nothing, stop and report which operation is unavailable.
 
 A skill named `dev-skills-ops` can replace these entries, but only the user's
 own personal skill. Before this skill's first operation, resolve the personal
@@ -61,8 +63,7 @@ or one is unavailable for the reference, never run or improvise it:
 
 - **PR state**, **check out the PR head**, **tree state**, **commit the
   round**, **push**, **CI checks**, **CI logs**: stop before the step that
-  needs it and report `polish-pr stopped: <operation> unavailable`. CI that
-  cannot be read is never green.
+  needs it and report `polish-pr stopped: <operation> unavailable`.
 - **mark ready**: the done condition says how the run ends.
 - **comment on the PR**: skip the approval comment and report
   `approval comment not posted: comment on the PR unavailable`; the run is
