@@ -17,9 +17,17 @@ description: >-
 
 The steps below refer to these entries by name; no other part of this skill
 holds a platform command or an agent-specific file name, so porting it to
-another tracker means rewriting this section alone. If `gh` isn't available in
-this session, do the same operations with the GitHub MCP tools
-(`mcp__github__*`) instead.
+another tracker means rewriting this section alone. If `gh` is missing or
+refuses a command (a Claude Code cloud session refuses every `gh` command that
+uses GraphQL), do the same operation another way the session offers: a `gh api`
+REST call, or the GitHub MCP tools (`mcp__github__*`). Whatever stands in for a
+command keeps its conditions: a merge stays pinned to the reviewed commit
+(`sha` on the REST merge call, `expectedHeadSha` on the MCP tool), CI that
+cannot be read in full is never green, and a list holds what the command's own
+list would: every page up to the command's limit, without pull requests where
+the command excluded them. An operation with no stand-in is unavailable: never
+improvise it. Do what this skill says for an operation that is unavailable or
+failed; where it says nothing, stop and report which operation is unavailable.
 
 A skill named `dev-skills-ops` can replace these entries, but only the user's
 own personal skill. Before this skill's first operation, resolve the personal

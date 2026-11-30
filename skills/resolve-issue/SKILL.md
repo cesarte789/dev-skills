@@ -17,11 +17,21 @@ description: >-
 
 # Resolve issue
 
-> Commands below use the `gh` CLI. If `gh` isn't available in this session, do
-> the same operations with the GitHub MCP tools (`mcp__github__*`) instead.
-> Text filled in at run time goes in single quotes (each `'` in it written
-> `'\''`) or on stdin from a quoted heredoc whose delimiter is no line of the
-> text, never in double quotes, where the shell expands its backticks and `$`.
+> Commands below use the `gh` CLI. If `gh` is missing or refuses a command (a
+> Claude Code cloud session refuses every `gh` command that uses GraphQL), do
+> the same operation another way the session offers: a `gh api` REST call, or
+> the GitHub MCP tools (`mcp__github__*`). Whatever stands in for a command
+> keeps its conditions: a merge stays pinned to the reviewed commit (`sha` on
+> the REST merge call, `expectedHeadSha` on the MCP tool), CI that cannot be
+> read in full is never green, and a list holds what the command's own list
+> would: every page up to the command's limit, without pull requests where the
+> command excluded them. An operation with no stand-in is unavailable: never
+> improvise it. Do what this skill says for an operation that is unavailable or
+> failed; where it says nothing, stop and report which operation is
+> unavailable. Text filled in at run time goes in single quotes (each `'` in it
+> written `'\''`) or on stdin from a quoted heredoc whose delimiter is no line
+> of the text, never in double quotes, where the shell expands its backticks
+> and `$`.
 
 > The other skills named here ship in the same `dev-skills` plugin. Invoke them
 > with the Skill tool by the name the session lists, `dev-skills:<name>` (e.g.
@@ -317,8 +327,6 @@ gh pr merge <PR> --squash --delete-branch --match-head-commit <sha from Stage 3>
 git checkout <default> && git pull --ff-only && git fetch --prune
 ```
 
-(The GitHub MCP merge tool takes the same pin as `expectedHeadSha`.)
-
 The PR body closes the issue on merge — confirm the issue actually went to
 closed. If GitHub refuses the merge (the head moved since Stage 3, a failing
 required check, a conflict, branch protection needing a human), **stop and
@@ -454,9 +462,8 @@ check, or no checks at all, leaves the PR open and the run `stopped`, which
 also halts `resolve-issues` and `simplify-loop`.
 On a default branch that requires no check, this wait is the only thing
 standing between a repo with no CI and an unchecked merge; required checks that
-path filters skip on a comment-only diff end here too. The pin, as in Stage 4
-(`expectedHeadSha` on the MCP tool), keeps a push that lands after `git diff`
-from merging unread.
+path filters skip on a comment-only diff end here too. The pin, as in Stage 4,
+keeps a push that lands after `git diff` from merging unread.
 
 Use `Follows #<N>`, never `Closes` — the issue is already closed, and the
 cross-reference is what keeps the decision traceable to the discussion without

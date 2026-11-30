@@ -12,11 +12,21 @@ description: >-
 
 # Update README
 
-> Commands below use the `gh` CLI. If `gh` isn't available in this session, do
-> the same operations with the GitHub MCP tools (`mcp__github__*`) instead.
-> Text filled in at run time goes in single quotes (each `'` in it written
-> `'\''`) or on stdin from a quoted heredoc whose delimiter is no line of the
-> text, never in double quotes, where the shell expands its backticks and `$`.
+> Commands below use the `gh` CLI. If `gh` is missing or refuses a command (a
+> Claude Code cloud session refuses every `gh` command that uses GraphQL), do
+> the same operation another way the session offers: a `gh api` REST call, or
+> the GitHub MCP tools (`mcp__github__*`). Whatever stands in for a command
+> keeps its conditions: a merge stays pinned to the reviewed commit (`sha` on
+> the REST merge call, `expectedHeadSha` on the MCP tool), CI that cannot be
+> read in full is never green, and a list holds what the command's own list
+> would: every page up to the command's limit, without pull requests where the
+> command excluded them. An operation with no stand-in is unavailable: never
+> improvise it. Do what this skill says for an operation that is unavailable or
+> failed; where it says nothing, stop and report which operation is
+> unavailable. Text filled in at run time goes in single quotes (each `'` in it
+> written `'\''`) or on stdin from a quoted heredoc whose delimiter is no line
+> of the text, never in double quotes, where the shell expands its backticks
+> and `$`.
 
 > The other skills named here ship in the same `dev-skills` plugin. Invoke them
 > with the Skill tool by the name the session lists, `dev-skills:<name>` (e.g.
@@ -171,8 +181,8 @@ push.
   git checkout <default> && git pull --ff-only && git fetch --prune
   ```
 
-  (The GitHub MCP merge tool takes the same pin as `expectedHeadSha`; it
-  deletes no branch, which step 0's per-run branch name leaves harmless.)
+  (A stand-in for this command may delete no branch, which step 0's per-run
+  branch name leaves harmless.)
 - **Any other stop** (its iteration cap, a steering abort, a review failure,
   `clean, not marked ready: …`), or a merge GitHub refuses (the head moved, a
   failing required check, a conflict, branch protection needing a human):
