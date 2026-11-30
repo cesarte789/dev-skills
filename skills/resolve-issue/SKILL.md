@@ -433,8 +433,7 @@ comment the one that is the real decision point and leave the others alone.
   costs more on every write than this sort costs on read."
 - Add the condition that would flip the decision when there is one: "revisit if
   this ever pages beyond one screen of results."
-- Two to four lines. If it needs more, it is a document: put it under `docs/`
-  and leave a one-line pointer at the code.
+- Two to four lines, never a new file: this stage's PR holds comments only.
 - Explain only why it isn't the other thing; never restate what the code does.
 
 **Land it** as a comment-only PR — no change escapes a PR:
