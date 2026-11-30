@@ -159,6 +159,8 @@ this skill's own context instead. It runs in the
 
 - The tree is `<review tree>`: open files by absolute path under it, and run
   any repository command only against it, as stated here: `<how>`.
+- Do not edit, create or delete any file, and run no command that changes the
+  repository (no commit, checkout, stash or reset) or anything outside it.
 - Report only findings **verified against the tree** — open the touched files;
   a diff hunk alone is not evidence. Prefix anything you could not verify with
   `unverified:` — never present suspicion as fact.
