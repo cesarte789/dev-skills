@@ -71,7 +71,7 @@ git checkout <default> && git pull --ff-only
 Snapshot the open issues once, at the start:
 
 ```bash
-gh issue list --state open --limit 100 --json number,title,url,createdAt,labels,assignees
+gh issue list --state open --limit 100 --json number,title,url,createdAt,labels,assignees,body,closedByPullRequestsReferences
 ```
 
 The snapshot is the work list for the whole run: issues filed *while* the sweep
@@ -82,12 +82,23 @@ with. `gh issue list` already excludes
 pull requests, so everything it returns is a candidate — minus these, which you
 skip and name in the report:
 
-- **Epics / tracking issues** — an issue whose body is a checklist of sub-issues
-  holds no code change of its own. Its sub-tasks are in the list on their own
+- **Epics / tracking issues** — an issue whose `body` in the snapshot is a
+  checklist of sub-issues holds no code change of its own. Its sub-tasks are in the list on their own
   merit; resolve those instead.
-- **Someone else's work in progress** — assigned to a person, or with an open PR
-  already set to close it (`gh pr list --state open --search 'closes #<N> in:body'`).
-  Resolving it underneath them wastes both efforts.
+- **Someone else's work in progress** — assigned to a person, or with a PR
+  already linked to close it: its `closedByPullRequestsReferences` in the
+  snapshot is not empty. That field holds the PRs GitHub links to the issue,
+  whichever closing keyword or hand-made link set them, so never search PR
+  text for the number instead. Resolving it underneath them wastes both
+  efforts. A session that cannot fetch that field (it needs GitHub's GraphQL
+  API, which the MCP tools and some sessions lack) reads each issue's
+  timeline instead:
+  `gh api 'repos/{owner}/{repo}/issues/<N>/timeline?per_page=100&page=1'`.
+  Read every page: raise `page` until one comes back with fewer than 100
+  events, because the newest events are on the last page. There, an open pull
+  request that cross-references the issue (a `cross-referenced` event whose
+  `source.issue` is an open pull request) counts as linked. An issue whose
+  links cannot be read in full either way is skipped, never assumed free.
 - **Explicitly held** — labelled to say so (`blocked`, `on-hold`, `wontfix`,
   `needs-discussion` or the repo's equivalent).
 
@@ -126,9 +137,8 @@ subagents of its own. Say in the report which mode ran, and why.
 
 ## 4. Plan lanes
 
-Fetch each candidate's title and body (`gh issue view <N> --json number,title,body`).
-Spawn one read-only planning subagent, give it those and read access to the
-checkout, and give it this contract, verbatim:
+Take each candidate's number, title and body from the snapshot. Spawn one
+read-only planning subagent, give it those and read access to the checkout, and give it this contract, verbatim:
 
 > You are planning which GitHub issues can safely be worked on at the same
 > time. You get a list of candidate issues (number, title and body) and read
