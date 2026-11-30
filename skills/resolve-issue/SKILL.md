@@ -149,11 +149,9 @@ An issue **makes sense** when all of these hold:
    fails here.
 2. **Correct premise** — it isn't based on a misreading of the code, a stale
    version, or behavior that is intentional and documented.
-3. **Not already handled** — no duplicate open issue, no merged/open PR already
+3. **Not already handled** — no duplicate open issue, no merged PR already
    doing it, not already fixed on `<default>`. In stop-before-merge mode (see
-   Arguments), an open PR whose body closes another candidate issue is ignored
-   here: the merge queue re-checks once that PR merges. Every other open PR
-   still counts. Another candidate counts as a duplicate only when its
+   Arguments), another candidate counts as a duplicate only when its
    number is lower than this issue's, so of two duplicate candidates the older
    one is the one built.
 4. **In scope** — it belongs to this project and doesn't contradict the repo
@@ -161,6 +159,15 @@ An issue **makes sense** when all of these hold:
 5. **Actionable** — a reader with nothing but the issue and the code can tell
    what "done" looks like well enough to implement and test it without guessing
    at the requester's intent.
+
+**An open PR is not a verdict.** Before judging the criteria, check the prior
+art for an open, unmerged PR that already does the issue. It is unfinished
+work, not a reason to reject, and this skill leaves one itself when Stage 3
+stops. Close nothing: **stop** with outcome `stopped` and name the PR, whichever
+criteria would also fail. In stop-before-merge mode (see Arguments), an open PR
+whose body closes another candidate issue is ignored here: the merge queue
+re-checks once that PR merges. Every other open PR that does the issue still
+stops the run.
 
 Judge #1–#4 yourself. If any fails, go to **Stage 5 — Reject**, which closes the
 issue. Don't judge #5 yourself: by now you have read the code around the issue,
@@ -484,7 +491,8 @@ maps to one of them:
   - Stage 6 opened its comment-only PR after Stage 5 closed the issue. Give the
     PR number and the SHA from its `git rev-parse HEAD`, and mark it as a
     Stage 6 PR.
-- **`stopped`** — anything else: the fresh reader of the issue could not be
+- **`stopped`** — anything else: an open, unmerged PR already does the issue
+  (Stage 1), the fresh reader of the issue could not be
   spawned or gave no usable answer (Stage 1 or 1b), the evaluation ended without a verdict (Stage 1c), polish stopped without a clean result (Stage 3), the merge was blocked or
   merged without closing the issue (Stage 4), the verdict comment failed to post
   and the issue is still open (Stage 5), or the comment-only PR was blocked, its
