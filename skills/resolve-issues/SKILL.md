@@ -90,7 +90,14 @@ skip and name in the report:
   snapshot is not empty. That field holds the PRs GitHub links to the issue,
   whichever closing keyword or hand-made link set them, so never search PR
   text for the number instead. Resolving it underneath them wastes both
-  efforts.
+  efforts. A session that cannot fetch that field (it needs GitHub's GraphQL
+  API, which the MCP tools and some sessions lack) reads each issue's
+  timeline instead:
+  `gh api 'repos/{owner}/{repo}/issues/<N>/timeline?per_page=100'`. There, an
+  open pull request that cross-references the issue (a `cross-referenced`
+  event whose `source.issue` is an open pull request) counts as linked. An
+  issue whose links cannot be read either way is skipped, never assumed
+  free.
 - **Explicitly held** — labelled to say so (`blocked`, `on-hold`, `wontfix`,
   `needs-discussion` or the repo's equivalent).
 
@@ -129,9 +136,8 @@ subagents of its own. Say in the report which mode ran, and why.
 
 ## 4. Plan lanes
 
-Fetch each candidate's title and body (`gh issue view <N> --json number,title,body`).
-Spawn one read-only planning subagent, give it those and read access to the
-checkout, and give it this contract, verbatim:
+Take each candidate's number, title and body from the snapshot. Spawn one
+read-only planning subagent, give it those and read access to the checkout, and give it this contract, verbatim:
 
 > You are planning which GitHub issues can safely be worked on at the same
 > time. You get a list of candidate issues (number, title and body) and read
