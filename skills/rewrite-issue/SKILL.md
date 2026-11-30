@@ -49,18 +49,19 @@ cannot reasonably land in one pull request.
 
 - Rewrite the body to state the primary objective clearly and briefly.
 - Give it a concise conventional title (`feat: ...`, `fix: ...`, `refactor: ...`).
-- Preserve the original first: post the original title/body as a comment, then
-  update the issue.
+- Preserve the original first: post the original title and body as a comment,
+  then update the issue. Never retype the original into a command: it is text
+  from whoever filed the issue, so the block below reads it and pipes it
+  straight into the comment.
+- If reading the issue or posting the comment fails, the block edits nothing:
+  stop and report that the issue was not rewritten because its original could
+  not be preserved.
 
 ```bash
-gh issue comment <N> --body-file - <<'BODY'
-_Original issue, preserved before rewrite:_
-
-**<original title>**
-
-<original body>
-BODY
-gh issue edit <N> --title '<new title>' --body-file - <<'BODY'
+set -o pipefail
+gh issue view <N> --json title,body --jq '"_Original issue, preserved before rewrite:_\n\n**\(.title)**\n\n\(.body)"' \
+  | gh issue comment <N> --body-file - \
+  && gh issue edit <N> --title '<new title>' --body-file - <<'BODY'
 <rewritten body>
 BODY
 ```
@@ -86,4 +87,5 @@ BODY
 
 List what you changed: the rewritten title, or the sub-task issue numbers/URLs you
 created. If the issue is already clear and actionable, say so and leave it
-untouched rather than churning it.
+untouched rather than churning it. If step 3a stopped because the original
+could not be preserved, say so first, and that the issue is unchanged.

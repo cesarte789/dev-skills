@@ -241,6 +241,8 @@ for.
 - Split into an **epic with sub-tasks**: **stop here.** There is no single PR to
   generate. Report the sub-issue numbers/URLs and say each one can be resolved on
   its own.
+- Stopped because the original could **not be preserved**: the issue is
+  unchanged and nobody judged it. **Stop** with outcome `stopped`, naming why.
 
 Rewriting sharpens an intent that is there; it cannot supply one that isn't. A
 guess that survives the rewrite is a question only the author can answer, and
@@ -500,7 +502,7 @@ maps to one of them:
     Stage 6 PR.
 - **`stopped`** — anything else: an open, unmerged PR already does the issue
   (Stage 1), the fresh reader of the issue could not be
-  spawned or gave no usable answer (Stage 1 or 1b), the evaluation ended without a verdict (Stage 1c), polish stopped without a clean result (Stage 3), the merge was blocked or
+  spawned or gave no usable answer (Stage 1 or 1b), the rewrite stopped before preserving the original (Stage 1b), the evaluation ended without a verdict (Stage 1c), polish stopped without a clean result (Stage 3), the merge was blocked or
   merged without closing the issue (Stage 4), the verdict comment failed to post
   and the issue is still open (Stage 5), or the comment-only PR was blocked, its
   CI was not green, or its diff touched more than comments (Stage 6). Name what
