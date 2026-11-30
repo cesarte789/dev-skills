@@ -367,7 +367,7 @@ analysis:
   fact the evaluation said would flip its verdict.
 
 ```bash
-gh issue comment <N> --body-file - <<'VERDICT'
+gh issue comment <N> --body-file - <<'VERDICT' &&
 <verdict>
 VERDICT
 gh issue close <N> --reason "not planned"
