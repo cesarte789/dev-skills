@@ -94,10 +94,12 @@ Per PR, read all of:
   (`gh pr view <N> --json commits`);
 - failed check runs on every commit of the PR, the first included, and the
   commit that turned them green
-  (`gh api repos/{owner}/{repo}/commits/<sha>/check-runs` per commit — `gh pr
+  (`gh api --paginate repos/{owner}/{repo}/commits/<sha>/check-runs --jq '.check_runs[]'`
+  per commit — `gh pr
   checks` shows only the final head);
 - review threads and PR comments
-  (`gh api repos/{owner}/{repo}/pulls/<N>/comments`, `gh pr view <N> --comments`);
+  (`gh api --paginate repos/{owner}/{repo}/pulls/<N>/comments`,
+  `gh pr view <N> --comments`);
 - the caller's digest, when one was passed.
 
 Keep a lesson only when it names a **class** of defect another change could

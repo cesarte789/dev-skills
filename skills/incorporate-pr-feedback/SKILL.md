@@ -61,7 +61,7 @@ Fetch the review comments (inline + review summaries):
 
 ```bash
 gh pr view <N> --json reviews,comments
-gh api repos/{owner}/{repo}/pulls/<N>/comments   # inline review comments with path/line/id
+gh api --paginate repos/{owner}/{repo}/pulls/<N>/comments   # every page of inline review comments, with path/line/id
 ```
 
 Make sure your local checkout is on the PR's head branch and up to date before
