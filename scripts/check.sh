@@ -111,27 +111,28 @@ PY
 # skill that uses it rather than read from one file. Keep the copies of each
 # marked block identical, and present wherever a skill relies on it: the
 # repo-conventions block wherever a skill names the repo conventions, the
-# ops-override block wherever an Operations section names dev-skills-ops.
+# ops-override block wherever a skill with an Operations section names
+# dev-skills-ops.
 python3 - <<'PY'
 import glob
 import re
 import sys
 
-OPERATIONS = re.compile(r"^## Operations\b.*?(?=^## |\Z)", re.M | re.S)
-
-
 def names_conventions(text):
     return re.search(r"repo\s+conventions", text, re.I)
 
 
-def operations_name_override(text):
-    return any("dev-skills-ops" in section for section in OPERATIONS.findall(text))
+# Anywhere in the skill, not only inside the section: no second reading of where
+# the section ends, and a skill that has the section and names the override at
+# all must carry the rule.
+def names_override(text):
+    return "dev-skills-ops" in text and any(line.startswith("## Operations") for line in text.split("\n"))
 
 
 # block name -> (what a skill does that relies on the block, how to tell it does)
 BLOCKS = {
     "repo-conventions": ("says 'repo conventions'", names_conventions),
-    "ops-override": ("names dev-skills-ops in its Operations section", operations_name_override),
+    "ops-override": ("has an Operations section and names dev-skills-ops", names_override),
 }
 
 failed = False
