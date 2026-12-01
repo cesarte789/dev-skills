@@ -82,6 +82,20 @@ per run. Read and change no issue first, and leave the checkout as it is: no
 checkout, no pull. The report for this ending holds the paths and nothing
 else of the Report section, which describes a sweep that started.
 
+Then check that local `<default>` holds no unpushed commits:
+
+```bash
+git fetch origin --quiet
+git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'origin/<default>..<default>'
+```
+
+With no local `<default>` (`git show-ref` exits 1 and prints no count), nothing
+is unpushed: continue. A count above 0 **stops the sweep**: every issue would be
+vetted against commits that never landed, and the sync below would fail after
+the first merge. A fetch or a count that fails stops it too. This stop ends as
+the dirty-tree stop above does, and its report holds the count, or the failure,
+in place of the paths.
+
 Then make sure local `<default>` is current, so every issue is vetted — and
 every fix branches off — the landed state:
 
@@ -497,7 +511,7 @@ candidate:
    code and then either implements, polishes and merges a PR, or closes the issue
    with a verdict comment.
 
-3. **Sync `<default>` again** (stage 1's second command; its tree check runs
+3. **Sync `<default>` again** (stage 1's last command; its two checks run
    once per sweep) before the next issue, so its vetting sees whatever just
    landed.
 
@@ -544,7 +558,7 @@ Summarize the whole sweep:
   Name every issue the queue deferred, and every one never attempted.
 - The totals: how many changes landed, how many issues were rejected, how many
   were skipped.
-- The stage and mode whose rule ended the sweep, e.g. stage 1: dirty tree,
+- The stage and mode whose rule ended the sweep, e.g. stage 1: dirty tree or unpushed commits,
   with the paths; stage 2: backlog clear;
   stage 6, lane mode: no issue left that can go; stage 7, lane mode:
   `stopped`; stage 8, sequential mode: cap reached, list exhausted or
