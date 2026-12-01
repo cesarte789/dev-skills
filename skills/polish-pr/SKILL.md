@@ -63,8 +63,7 @@ or one is unavailable for the reference, never run or improvise it:
 
 - **PR state**, **check out the PR head**, **tree state**, **working
   trees**, **security-review files**, **commit the round**, **push**,
-  **CI checks**, **CI logs**: stop
-  before the step that needs it and report
+  **CI checks**, **CI logs**: stop before the step that needs it and report
   `polish-pr stopped: <operation> unavailable`.
 - **mark ready**: the done condition says how the run ends.
 - **comment on the PR**: skip the approval comment and report
@@ -86,16 +85,18 @@ The entries:
   `worktree ` line, which covers this checkout, the main checkout it is a
   worktree of, and each other linked worktree.
 - **security-review files** — the repository's files that can answer to the
-  name `security-review`, at any depth and through symlinks: run this once
-  per path **working trees** gives, as `<tree>`, skipping a path that is no
-  existing directory. Every path it prints counts, tracked or not, even from a
-  run that also errors. A run that prints no path but an error other than a
-  symlink loop notice (`File system loop detected`) has not searched the
-  tree: the operation is then unavailable, never empty. A loop notice alone
-  is harmless: the looped directory is searched through its real path.
+  name `security-review`: run this once per path **working trees** gives, as
+  `<tree>`, skipping a path that is no existing directory. It finds every
+  `.claude` in the tree, at any depth, and searches its `commands/` and
+  `skills/` through symlinks, down to three directories below them. Every
+  path it prints counts, tracked or not, even from a run that also errors. A
+  run that prints no path but an error other than a symlink loop notice
+  (`File system loop detected`) has not searched the tree: the operation is
+  then unavailable, never empty. A loop notice alone is harmless: the looped
+  directory is searched through its real path.
 
   ```bash
-  find -L '<tree>' \( -ipath '*/.claude/commands/*' -o -ipath '*/.claude/skills/*' \) \( -iname 'security-review' -o -iname 'security-review.md' \) -print
+  find '<tree>' -iname '.claude' -exec sh -c '[ -d "$1" ] || exit 0; cd "$1" && find -L . -maxdepth 5 \( -ipath "./commands/*" -o -ipath "./skills/*" \) \( -iname "security-review" -o -iname "security-review.md" \) -print' sh {} \;
   ```
 
 - **commit the round** — the round's changes, with a conventional-commit
