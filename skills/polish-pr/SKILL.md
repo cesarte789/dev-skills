@@ -91,8 +91,9 @@ The entries:
   `skills/` through symlinks, down to three directories below them. Every
   path it prints counts, tracked or not, even from a run that also errors. A
   run that prints no path but an error other than a symlink loop notice
-  (`File system loop detected`) has not searched the tree: the operation is
-  then unavailable, never empty. A loop notice alone is harmless: the looped
+  (`File system loop detected`, `Too many levels of symbolic links`) has not
+  searched the tree: the operation is then unavailable, never empty. A loop
+  notice alone is harmless: a link that loops hides no file, and a looped
   directory is searched through its real path.
 
   ```bash
