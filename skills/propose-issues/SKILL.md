@@ -4,10 +4,10 @@ description: >-
   Analyze the codebase and file a well-defined GitHub issue proposing the next
   step. Use when the user wants a feature idea, a simplification/cleanup, a
   proposal to delete the feature that has stopped earning its keep ("less is
-  more"), or an architectural next step turned into an actionable issue. Pass
-  the kind as an argument: "feature", "simplification", "removal", or
-  "architecture" (optionally with an area to focus on, e.g. "feature rating
-  module").
+  more"), an architectural next step, or a verified defect in the existing code
+  turned into an actionable issue. Pass the kind as an argument: "feature",
+  "simplification", "removal", "architecture", or "bug" (optionally with an area
+  to focus on, e.g. "feature rating module").
 ---
 
 # Propose issues
@@ -60,6 +60,7 @@ Read the arguments. The first word selects the kind:
 - `simplification` — cut complexity or redundancy behind a feature that stays.
 - `removal` — delete the whole feature that has stopped earning its keep.
 - `architecture` — the next logical step for the project's growth.
+- `bug` — one verified defect in the code as it stands.
 
 Any remaining words narrow the focus (e.g. an area, module, or path). If no kind
 is given, ask which one. Default focus is the whole repository.
@@ -108,6 +109,45 @@ Constraints:
   - ...
   ```
 
+- **bug** — Find one defect in the code of the checked-out tree: a concrete
+  input or state that leads to a wrong result, a crash, lost data or a stalled
+  run. A style point, a missing test, a refactor or a missing capability is not
+  a defect; those belong to the other kinds. Title prefix `fix:`. Label
+  `bug-proposal`.
+  - **Verified, or not filed.** The issue carries evidence in one of two forms:
+    the command that reproduces the defect with its output, or the quoted lines
+    (`path:line`) with the input or state that reaches them and the wrong result
+    that follows. Drop a suspicion you could not verify either way and take your
+    next candidate.
+  - **Read-only hunt.** You may read files, run the repo's test commands from
+    the repo conventions, and run the repo's own code or scripts with a crafted
+    input to reproduce a defect. Never run a deploy, release or publish step.
+    Put scratch files for a reproduction outside the repo checkout. Leave the
+    working tree, HEAD and the branches as you found them.
+  - **Withheld defects.** Withhold a defect only when an outside party could
+    use it now to read secrets, run code or bypass authentication in a deployed
+    system. Do not file it and do not name it in any issue, comment, commit or
+    PR: describe it under a **Withheld defects** heading in your report, and
+    take your next candidate through these same steps. File every other
+    security defect like any other defect, including a hardening gap in how a
+    skill or tool treats a hostile repo.
+
+  Use this issue body structure:
+
+  ```markdown
+  ### Problem
+  [what goes wrong, with `path:line`]
+
+  ### Evidence
+  [the reproduction and its output, or the quoted lines and the input that reaches them]
+
+  ### Suggested fix
+  [the smallest change that removes the defect]
+
+  ### Done when
+  - ...
+  ```
+
 Titles follow conventional-commit style. Bodies are markdown, concrete, and
 reference real files/paths you found.
 
@@ -144,4 +184,6 @@ BODY
 Report the created issue URL. If you genuinely cannot find a worthwhile proposal
 that isn't settled, say so and file nothing — do not invent filler. Name the
 issues that settled the candidates you dropped, so the caller can tell "nothing
-left to do" from "already proposed or turned down".
+left to do" from "already proposed or turned down". Whether or not an issue
+was filed, the report of a `bug` run also carries its **Withheld defects**
+section when step 3 withheld any.

@@ -51,7 +51,7 @@ To update a local install by hand: `claude plugin marketplace update dev-skills`
 
 | Skill | Invoke | What it does |
 |---|---|---|
-| `propose-issues` | `/dev-skills:propose-issues feature\|simplification\|removal\|architecture [area]` | Analyze the code and file one well-scoped GitHub issue. `removal` ranks what the project ships by how much each feature earns its keep and proposes deleting the weakest, blast radius included. |
+| `propose-issues` | `/dev-skills:propose-issues feature\|simplification\|removal\|architecture\|bug [area]` | Analyze the code and file one well-scoped GitHub issue. `removal` ranks what the project ships by how much each feature earns its keep and proposes deleting the weakest, blast radius included. `bug` files one defect in the existing code, only with a reproduction or the quoted lines as evidence; one an outside party could exploit now goes in its report instead of an issue. |
 | `generate-pr-from-issue` | `/dev-skills:generate-pr-from-issue <N>` | Implement issue N end-to-end as a tested draft PR, for `polish-pr` to mark ready. |
 | `incorporate-pr-feedback` | `/dev-skills:incorporate-pr-feedback [<N>]` | Apply review comments and reply to the threads. |
 | `shape-issue` | `/dev-skills:shape-issue [idea]` | Talk your own idea through and file it as an issue, asking you every point a fresh reader of the draft would have to guess. Attended; never implements. |
