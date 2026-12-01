@@ -112,7 +112,7 @@ commits. In stop-before-merge mode (see Arguments), skip this check:
 
 ```bash
 git fetch origin --quiet
-git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'origin/<default>..<default>'
+git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'refs/remotes/origin/<default>..refs/heads/<default>'
 ```
 
 With no local `<default>` (`git show-ref` exits 1 and prints no count), nothing

@@ -57,7 +57,7 @@ Run these stages in order. Capture the issue and PR numbers as you go.
 
    ```bash
    git fetch origin --quiet
-   git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'origin/<default>..<default>'
+   git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'refs/remotes/origin/<default>..refs/heads/<default>'
    ```
 
    With no local `<default>` (`git show-ref` exits 1 and prints no count),

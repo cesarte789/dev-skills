@@ -86,7 +86,7 @@ Then check that local `<default>` holds no unpushed commits:
 
 ```bash
 git fetch origin --quiet
-git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'origin/<default>..<default>'
+git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'refs/remotes/origin/<default>..refs/heads/<default>'
 ```
 
 With no local `<default>` (`git show-ref` exits 1 and prints no count), nothing
@@ -559,7 +559,7 @@ Summarize the whole sweep:
 - The totals: how many changes landed, how many issues were rejected, how many
   were skipped.
 - The stage and mode whose rule ended the sweep, e.g. stage 1: dirty tree or unpushed commits,
-  with the paths; stage 2: backlog clear;
+  with what stage 1 says that report holds; stage 2: backlog clear;
   stage 6, lane mode: no issue left that can go; stage 7, lane mode:
   `stopped`; stage 8, sequential mode: cap reached, list exhausted or
   `stopped`.
