@@ -455,7 +455,9 @@ as in stage 8.
 Any `stopped`, from a lane or from the queue, freezes the queue at once:
 
 - **Nothing more is merged.** A PR the queue is partway through (rebased,
-  re-polishing or waiting on CI) stops where it is.
+  re-polishing or waiting on CI) stops where it is. So does a `compound` run
+  the queue is partway through: a guard PR it has opened stays open as it is,
+  and the queue cleans up after it as stage 6 step 5 says.
 - **No new issue starts.** Stage 6 says what happens to deferred issues.
 - **Running lanes are not interrupted.** An issue in flight finishes
   `resolve-issue` in stop-before-merge mode. It may still rewrite, evaluate or
