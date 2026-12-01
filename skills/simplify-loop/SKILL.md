@@ -53,8 +53,22 @@ builds on a strictly simpler tree.
 
 Run these stages in order. Capture the issue and PR numbers as you go.
 
-1. **Sync.** Make sure local `<default>` is current so the analysis sees the
-   latest merged state:
+1. **Sync.** First check that local `<default>` holds no unpushed commits:
+
+   ```bash
+   git fetch origin --quiet
+   git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'refs/remotes/origin/<default>..refs/heads/<default>'
+   ```
+
+   With no local `<default>` (`git show-ref` exits 1 and prints no count),
+   nothing is unpushed: continue. A count above 0 — the proposal would be made
+   against commits that never landed, and the sync would fail after the first
+   merge — or a fetch or a count that fails: **stop the loop** before
+   proposing anything, leave the checkout as it is, and report the count or
+   the failure.
+
+   Then make sure local `<default>` is current so the analysis sees the latest
+   merged state:
 
    ```bash
    git checkout <default> && git pull --ff-only
@@ -96,7 +110,8 @@ Run these stages in order. Capture the issue and PR numbers as you go.
 Summarize the whole run: each iteration's issue and outcome with URLs — merged
 PR, or closed with a verdict (plus any comment-only PR it merged) — how many
 simplifications landed and how many proposals were rejected, the stage whose
-rule ended the loop (e.g. stage 2: `propose-issues` filed nothing, or filed a
+rule ended the loop (e.g. stage 1: unpushed commits on local `<default>`;
+stage 2: `propose-issues` filed nothing, or filed a
 removal proposal; stage 3:
 `resolve-issue` ended neither `merged` nor `rejected`; stage 4: cap reached),
 and anything left open (a removal proposal, a PR that stalled in polish, a
@@ -105,10 +120,10 @@ blocked merge, sub-issues from a split). After the per-iteration lines, list eve
 (or say none did), then each **Plugin
 suggestions** entry `resolve-issue` reported, verbatim: in a consuming
 repo these are the only way a flaw in these skills reaches a human. End on
-`<default>`, synced to the last merge.
+`<default>`, synced to the last merge, unless stage 1 stopped the loop.
 
 ## Tip
 
 For a hands-off long run you can wrap a single invocation with the built-in
 `/loop`, but the loop above is self-contained — one invocation already iterates
-until one of stages 2–4 ends it.
+until one of stages 1–4 ends it.

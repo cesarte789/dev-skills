@@ -97,14 +97,29 @@ only `resolve-issues` passes it, for a run inside one of its lanes, e.g.
 `42 stop-before-merge 40 42 45`. The candidate numbers are that sweep's
 candidate issues. Use only the ones made of digits alone, at most 10 digits
 each, and drop any other token. In this mode the run never merges, because
-`resolve-issues` merges every lane's PR through its own serial queue. Stages 1,
-4 and 6 each say what changes, and every other stage runs as written,
+`resolve-issues` merges every lane's PR through its own serial queue. Stages 0,
+1, 4 and 6 each say what changes, and every other stage runs as written,
 including Stage 1b, Stage 1c and Stage 5's close. The run never checks out
 `<default>`, which another worktree may hold. A run that ends `ready` ends with
 the checkout detached (`git checkout --detach`), so the queue can check out the
 PR branch.
 
-## Stage 0 — Check whether the default branch requires CI
+## Stage 0 — Check the default branch: unpushed commits, required CI
+
+Before reading the issue, check that local `<default>` holds no unpushed
+commits. In stop-before-merge mode (see Arguments), skip this check:
+`resolve-issues` ran it before starting its lanes.
+
+```bash
+git fetch origin --quiet
+git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'refs/remotes/origin/<default>..refs/heads/<default>'
+```
+
+With no local `<default>` (`git show-ref` exits 1 and prints no count), nothing
+is unpushed: continue. A count above 0 means Stage 1 would vet the issue
+against commits that never landed, and the sync after a merge would fail:
+**stop** with outcome `stopped` and report the count. A fetch or a count that
+fails stops the run the same way, reporting the failure.
 
 Every outcome past Stage 1 can merge unattended, and the skills' own CI waits
 are the only gate unless GitHub itself refuses a red PR. Before reading the
@@ -507,7 +522,8 @@ maps to one of them:
   - Stage 6 opened its comment-only PR after Stage 5 closed the issue. Give the
     PR number and the SHA from its `git rev-parse HEAD`, and mark it as a
     Stage 6 PR.
-- **`stopped`** — anything else: an open, unmerged PR already does the issue
+- **`stopped`** — anything else: local `<default>` holds unpushed commits or
+  the check for them failed (Stage 0), an open, unmerged PR already does the issue
   (Stage 1), the fresh reader of the issue could not be
   spawned or gave no usable answer (Stage 1 or 1b), the rewrite stopped before preserving the original (Stage 1b), the evaluation ended without a verdict (Stage 1c), `generate-pr-from-issue` ended with no PR and no posted no-change comment (Stage 2), polish stopped without a clean result (Stage 3), the merge was blocked or
   merged without closing the issue (Stage 4), the verdict comment failed to post
