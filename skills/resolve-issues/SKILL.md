@@ -9,8 +9,8 @@ description: >-
   serial queue; elsewhere they run one at a time. Use when you want the
   existing backlog cleared autonomously rather than resolving a single issue by
   number. Optionally pass a max number of issues to resolve (e.g. "3"), default
-  5. NOTE: merges to the default branch and closes issues without human vetting
-  — use only where that is acceptable.
+  5. NOTE: merges to the default branch, compound's guard PRs included, and
+  closes issues without human vetting — use only where that is acceptable.
 ---
 
 # Resolve open issues
@@ -551,7 +551,7 @@ Summarize the whole sweep:
   Cleanup, so the user knows exactly what a rerun would pick up.
 
 After the per-issue lines, list every guard PR `compound` opened during the
-sweep (or say none did), then each **Plugin suggestions** entry reported during
+sweep with its state: merged, or left open and why (or say none did), then each **Plugin suggestions** entry reported during
 the sweep, verbatim. In lane mode, they come from the `suggestion: ` lines
 lanes returned, the queue's `compound` runs, and every `resolve-issue` run in
 the deferred phase. In a consuming repo

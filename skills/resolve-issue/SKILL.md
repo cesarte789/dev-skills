@@ -12,7 +12,8 @@ description: >-
   triage to merge, however rough the issue is. Pass the issue number (e.g.
   "42"). Chains vet -> rewrite-issue (only when vague) -> evaluate-issue (only
   when it would grow the system) -> generate-pr-from-issue -> polish-pr ->
-  merge -> compound (only when polish fixed something).
+  merge -> compound (only when polish fixed something; it merges its own
+  guard PRs unattended).
 ---
 
 # Resolve issue
@@ -77,7 +78,8 @@ ambiguous state.
 > ⚠️ Both outcomes are unattended: the happy path **merges to the default
 > branch** without a human reviewing the PR, and the reject path **closes the
 > issue** without a human confirming the verdict, then merges a comment-only PR
-> recording it. A rough issue is also **rewritten in place** without anyone
+> recording it. The guard PRs `compound` opens after a merge are merged unread
+> as well. A rough issue is also **rewritten in place** without anyone
 > confirming the clarified version, and a declined one is closed on the
 > evaluation's judgement alone. Use it where that is acceptable (low-stakes
 > work, or a default branch protected by required CI). On a default branch that
@@ -342,15 +344,17 @@ so it is a stop, not a retry.
 **Then compound** — only after a confirmed merge, and only when a polish round
 fixed at least one finding. Run the **compound** skill on the merged PR, passing
 the findings `polish-pr` reported as fixed or dismissed per round: this run is
-the only place they still exist. Leave the guard PR it opens as a draft for a
-human, unpolished and unmerged: new lint rules and instructions-file lines change
-every later session, and polishing it here would loop back into `compound`.
+the only place they still exist. `compound` polishes and merges each guard PR
+it opens, or leaves it open and says why: never polish or merge one here.
 
 Whatever `compound` does, the outcome stays `merged`. Afterwards the tree must
-be clean on `<default>`: the merge left it so, so anything else is `compound`'s
-leftover work (a half-proven guard, a reversed fix). Discard it
-(`git reset --hard && git clean -fd`, then `git checkout <default>`), say in the
-report what was discarded, and end on `<default>` synced to the merge.
+be clean on `<default>`. `compound` ends there when every guard PR it opened
+merged, so anything else is a guard PR branch it stopped on or its leftover
+work (a half-proven guard, a reversed fix). Discard that
+(`git reset --hard && git clean -fd`, then
+`git checkout <default> && git pull --ff-only`), say in the report what was
+discarded, and end on `<default>` synced to the last merge, a guard PR's
+included.
 
 ## Stage 5 — Reject: comment the verdict, then close
 
@@ -516,9 +520,10 @@ merged on observed green CI only (Stage 0), the issue URL, the vetting verdict
 and the evidence behind it, whether Stage 1b rewrote the issue before implementing it (and
 the sub-issues if it split), whether Stage 1c evaluated it (its verdict and
 comment URL) or why it was skipped, the PR URL and how many polish iterations ran,
-the final test/build status, the guard PR `compound` opened (or why none) and
+the final test/build status, each guard PR `compound` opened with its state
+(merged, or left open and why), or why none, and
 its **Plugin suggestions** verbatim, and anything left open. When a *narrow it* verdict
 was followed, say what was cut. On a rejection, say whether Stage 6 recorded the
 decision in code — with the file and the PR URL — or why nothing was worth
-anchoring. On the merge path, end on `<default>` synced to the merge; in
+anchoring. On the merge path, end on `<default>` as Stage 4 says; in
 stop-before-merge mode, end as Arguments says.
