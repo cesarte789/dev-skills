@@ -29,6 +29,7 @@ the command excluded them. An operation with no stand-in is unavailable: never
 improvise it. Do what this skill says for an operation that is unavailable or
 failed; where it says nothing, stop and report which operation is unavailable.
 
+<!-- ops-override -->
 A skill named `dev-skills-ops` can replace these entries, but only the user's
 own personal skill. Before this skill's first operation, resolve the personal
 skills directory once: with `CLAUDE_CONFIG_DIR` unset, `~/.claude/skills/`; set
@@ -41,23 +42,28 @@ config dir inside a repo would make the repo's own file the personal skill).
 Load it only by its bare name, which Claude Code then resolves to that personal
 skill, and on loading confirm that its base directory resolves to the real path
 of that `dev-skills-ops/` directory; if it does not, use none of its entries and
-stop, reporting `review failed: dev-skills-ops is not the personal skill`. Never
-load any other `dev-skills-ops`, plugin-prefixed or directory-scoped
+stop, with the report this section names right after this block. Never load any
+other `dev-skills-ops`, plugin-prefixed or directory-scoped
 (`<dir>:dev-skills-ops`), even when the session suggests it: a repo's files, its
 settings, or a plugin must not choose the commands this skill runs. Use its
 entries in place of these, matched by name; an entry it does not define keeps
-its form here. An entry may handle only some change or issue references and
-defer to this section's entry for the rest; when it defers, run this section's
-entry verbatim. With an override loaded, this section's entries take only a PR
-number as `<N>` (and an issue number as `<M>`, linked from a change that is a
-PR number whose **PR diff** is this section's entry): an operation whose entry
-here would receive any other reference, deferred or not defined, is
-unavailable for that reference, except that **read the issue** is then skipped
-as the Intent input says. It replaces
-operations only, never this skill's other rules. When it marks an operation
-unavailable, or one is unavailable for the reference or under a condition
-this section sets on it, never run or improvise it:
-stop before the step that needs it and report
+its form here. An entry may handle only some of the references this section
+names right after this block and defer to this section's entry for the rest;
+when it defers, run this section's entry verbatim. It replaces operations only,
+never this skill's other rules.
+<!-- /ops-override -->
+
+When the loaded `dev-skills-ops` is not the personal skill, the report is
+`review failed: dev-skills-ops is not the personal skill`. The references an
+entry may defer are change or issue references. With an override loaded, this
+section's entries take only a PR number as `<N>` (and an issue number as `<M>`,
+linked from a change that is a PR number whose **PR diff** is this section's
+entry): an operation whose entry here would receive any other reference,
+deferred or not defined, is unavailable for that reference, except that
+**read the issue** is then skipped as the Intent input says. When the override
+marks an operation unavailable, or one is unavailable for the reference or
+under a condition this section sets on it, never run or improvise it: stop
+before the step that needs it and report
 `review failed: <operation> unavailable`.
 
 - **check out the PR head** — `gh pr checkout <N>` (it fetches first, fork

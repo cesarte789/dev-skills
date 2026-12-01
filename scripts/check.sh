@@ -107,38 +107,59 @@ for path in sorted(glob.glob("output-styles/*.md")):
 sys.exit(1 if failed else 0)
 PY
 
-# Each skill loads on its own, so the repo-conventions rule is inlined in every
-# skill that uses it rather than shared from one file. Keep the copies identical,
-# and present wherever a skill relies on the term.
+# Each skill loads on its own, so a rule several skills share is inlined in every
+# skill that uses it rather than read from one file. Keep the copies of each
+# marked block identical, and present wherever a skill relies on it: the
+# repo-conventions block wherever a skill names the repo conventions, the
+# ops-override block wherever an Operations section names dev-skills-ops.
 python3 - <<'PY'
 import glob
 import re
 import sys
 
-BLOCK = re.compile(r"<!-- repo-conventions -->\n.*?\n<!-- /repo-conventions -->", re.S)
+OPERATIONS = re.compile(r"^## Operations\b.*?(?=^## |\Z)", re.M | re.S)
+
+
+def names_conventions(text):
+    return re.search(r"repo\s+conventions", text, re.I)
+
+
+def operations_name_override(text):
+    return any("dev-skills-ops" in section for section in OPERATIONS.findall(text))
+
+
+# block name -> (what a skill does that relies on the block, how to tell it does)
+BLOCKS = {
+    "repo-conventions": ("says 'repo conventions'", names_conventions),
+    "ops-override": ("names dev-skills-ops in its Operations section", operations_name_override),
+}
 
 failed = False
-blocks = {}
-for path in sorted(glob.glob("skills/*/SKILL.md")):
-    text = open(path, encoding="utf-8").read()
-    found = BLOCK.findall(text)
-    opens, closes = text.count("<!-- repo-conventions -->"), text.count("<!-- /repo-conventions -->")
-    if len(found) > 1 or opens != len(found) or closes != len(found):
-        print(f"error: {path}: needs exactly one balanced repo-conventions block", file=sys.stderr)
-        failed = True
-    elif found:
-        blocks[path] = found[0]
-    elif re.search(r"repo\s+conventions", text, re.I):
-        print(f"error: {path}: says 'repo conventions' but carries no repo-conventions block", file=sys.stderr)
-        failed = True
-if len(set(blocks.values())) > 1:
-    first = next(iter(blocks))
-    for path, block in blocks.items():
-        if block != blocks[first]:
-            print(f"error: {path}: repo-conventions block differs from {first}'s; copy it word for word", file=sys.stderr)
-    failed = True
-if not failed:
-    print(f"repo-conventions block identical in {len(blocks)} skills")
+texts = {path: open(path, encoding="utf-8").read() for path in sorted(glob.glob("skills/*/SKILL.md"))}
+for name, (relies, relies_on) in BLOCKS.items():
+    opener, closer = f"<!-- {name} -->", f"<!-- /{name} -->"
+    block = re.compile(re.escape(opener) + r"\n.*?\n" + re.escape(closer), re.S)
+    blocks = {}
+    ok = True
+    for path, text in texts.items():
+        found = block.findall(text)
+        if len(found) > 1 or text.count(opener) != len(found) or text.count(closer) != len(found):
+            print(f"error: {path}: needs exactly one balanced {name} block", file=sys.stderr)
+            ok = False
+        elif found:
+            blocks[path] = found[0]
+        elif relies_on(text):
+            print(f"error: {path}: {relies} but carries no {name} block", file=sys.stderr)
+            ok = False
+    if len(set(blocks.values())) > 1:
+        first = next(iter(blocks))
+        for path, found in blocks.items():
+            if found != blocks[first]:
+                print(f"error: {path}: {name} block differs from {first}'s; copy it word for word", file=sys.stderr)
+        ok = False
+    if ok:
+        print(f"{name} block identical in {len(blocks)} skills")
+    failed = failed or not ok
 sys.exit(1 if failed else 0)
 PY
 
