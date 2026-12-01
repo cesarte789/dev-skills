@@ -3,8 +3,8 @@ name: propose-and-ship
 description: >-
   Go from nothing to a merge-ready PR: propose a new issue, implement it as a
   tested PR, then review-and-fix until clean. Use to autonomously explore and ship
-  an improvement. Pass the kind ("feature", "simplification", "removal", or
-  "architecture", optionally with an area). Chains propose-issues ->
+  an improvement. Pass the kind ("feature", "simplification", "removal",
+  "architecture", or "bug", optionally with an area). Chains propose-issues ->
   generate-pr-from-issue -> polish-pr. NOTE: Claude chooses what to build with
   no human vetting of the idea — best for low-stakes / exploratory work.
 ---
@@ -33,6 +33,10 @@ Run the **propose-issues** skill with the requested kind and area.
 - If it files nothing: **stop** and report that there's nothing new to build.
   Pass on any settling issues it named; an open one is still work, for
   `resolve-issue` rather than a fresh proposal.
+- Either way, keep any **Withheld defects** section its report carries (a `bug`
+  run can describe a defect it did not file because an outside party could
+  exploit it now) for this run's report. Never put that text in an issue, a
+  comment, a commit or a PR.
 
 ## Stage 2 — Generate the PR
 
@@ -53,5 +57,6 @@ steering abort, or a review failure).
 ## Report
 
 Summarize the run: the proposed issue, the PR URL, polish iterations, final
-test/build status, and anything left open. Make clear the PR still needs your
+test/build status, and anything left open. Repeat the **Withheld defects**
+section kept in Stage 1, if any. Make clear the PR still needs your
 review before merge — this skill ships *to* a PR, not past it.
