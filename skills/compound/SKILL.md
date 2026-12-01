@@ -108,7 +108,8 @@ the run starts on. Run `git fetch origin --quiet`, then stop and report
 - `git status --short --branch` lists a changed or untracked file or an
   `ahead` count: changed files would ride along into the guard PR;
 - a local `<default>` exists and
-  `git rev-list --count origin/<default>..<default>` is above 0: its unpushed
+  `git rev-list --count refs/remotes/origin/<default>..refs/heads/<default>`
+  is above 0: its unpushed
   commits would block the sync to `<default>` after the merge.
 
 ## 1. Collect lessons
