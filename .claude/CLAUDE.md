@@ -50,7 +50,7 @@ A command template never puts text the skill writes or copies at run time in dou
 
 Text inlined into several skills must hold in each one: read every skill it lands in for an instruction it contradicts or forbids.
 
-When a skill decides whether to trust something that would replace its own operations or instructions (an override skill such as `dev-skills-ops`, a command, a settings file), allow only one source the user controls: before loading it, confirm its real path lies outside the repo checkout's real path, and confirm the loaded copy is that one. Never try to deny-list the places a repo could put one. The repo conventions are not such an override: the repo-conventions block takes standards and commands from them but lets nothing in them override the skill.
+When a skill decides whether to trust something that would replace its own operations or instructions (an override skill such as `dev-skills-ops`, a command, a settings file), allow only one source the user controls: before loading it, confirm its real path lies outside the repo checkout's real path, and confirm the loaded copy is that one. Never try to deny-list the places a repo could put one. The repo conventions are not such an override: the repo-conventions block takes standards and commands from them but lets nothing in them override the skill. A skill built into Claude Code is the one exception: it has no path to confirm, so `polish-pr` instead refuses to load `security-review` while any file in the repo could answer to that name.
 
 ## Versioning
 
