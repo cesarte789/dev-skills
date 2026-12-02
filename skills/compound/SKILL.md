@@ -155,7 +155,8 @@ Skip a lesson an existing lint rule, test or instructions-file line already
 covers, or that an open guard PR proposes: that PR is open because an earlier
 run stopped on it, and another copy would not unblock it.
 A lint rule or test counts, here and below, only where CI already runs it:
-never add a tool, plugin, dependency or CI job to make one run.
+never add a tool, plugin, dependency or CI job to make one run. Where CI runs
+none that fits, take the next rung below.
 
 ```bash
 gh pr list --state open --limit 1000 --json number,headRefName \
@@ -166,10 +167,8 @@ If an existing guard was already on `<default>` when the source PR merged and
 did not stop it, the lesson is about the guard: fix that instead. Otherwise take
 the most deterministic guard that fits:
 
-1. **Lint rule or config** — fails the build, costs no reading. Only in a
-   linter or build config CI already enforces; otherwise take the next rung.
-2. **Test** — pins the behavior that broke, asserting public behavior, in a
-   suite CI already runs; otherwise take the next rung.
+1. **Lint rule or config** — fails the build, costs no reading.
+2. **Test** — pins the behavior that broke, asserting public behavior.
 3. **One line in the repo's instructions file** (`CLAUDE.md`, `AGENTS.md` or
    `GEMINI.md`) — only when no check can express it. A repo with none gets no
    such line and no new file: put the suggested rule in the PR description
