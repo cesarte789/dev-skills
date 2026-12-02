@@ -107,9 +107,16 @@ the run starts on. Run `git fetch origin --quiet`, then stop and report
 
 - `git status --short --branch` lists a changed or untracked file or an
   `ahead` count: changed files would ride along into the guard PR;
-- a local `<default>` exists and
-  `git rev-list --count origin/<default>..<default>` is above 0: its unpushed
-  commits would block the sync to `<default>` after the merge.
+- the unpushed-commit count below is above 0: those commits would
+  block the sync to `<default>` after the merge.
+
+```bash
+git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'refs/remotes/origin/<default>..refs/heads/<default>'
+```
+
+With no local `<default>` (`git show-ref` exits 1 and prints no count), nothing
+is unpushed. A fetch or a count that fails stops the run the same way,
+reporting the failure.
 
 ## 1. Collect lessons
 
@@ -138,7 +145,7 @@ PRs hit them; one that recurs outranks one seen once.
 Work on a fresh branch from here on:
 
 ```bash
-git fetch origin --quiet && git checkout -b chore/compound-<source> origin/<default>
+git fetch origin --quiet && git checkout -b chore/compound-<source> refs/remotes/origin/<default>
 ```
 
 `<source>` is `pr-<N>-<UTC yyyyMMddHHmmss>`, or `recent-<UTC yyyyMMddHHmmss>`

@@ -91,16 +91,23 @@ Otherwise run `git fetch origin --quiet`, then stop and report
 
 - `git status --short --branch` lists a changed or untracked file or an
   `ahead` count: changed files would ride along into a PR that merges unread;
-- a local `<default>` exists and
-  `git rev-list --count origin/<default>..<default>` is above 0: its unpushed
-  commits would block the sync to `<default>` after the merge, whichever branch
-  the run started on.
+- the unpushed-commit count below is above 0: those commits would
+  block the sync to `<default>` after the merge, whichever branch the run
+  started on.
+
+```bash
+git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 'refs/remotes/origin/<default>..refs/heads/<default>'
+```
+
+With no local `<default>` (`git show-ref` exits 1 and prints no count), nothing
+is unpushed. A fetch or a count that fails stops the run the same way,
+reporting the failure.
 
 Otherwise branch off `<default>` under a name no earlier run used (a run left
 open keeps its branch):
 
 ```bash
-git checkout -b "docs/refresh-readme-$(date -u +%Y%m%d%H%M%S)" origin/<default>
+git checkout -b "docs/refresh-readme-$(date -u +%Y%m%d%H%M%S)" refs/remotes/origin/<default>
 ```
 
 ## 1. Read the current docs

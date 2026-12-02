@@ -458,7 +458,7 @@ comment the one that is the real decision point and leave the others alone.
 **Land it** as a comment-only PR — no change escapes a PR:
 
 ```bash
-git fetch origin --quiet && git checkout -b docs/<short-slug> origin/<default>
+git fetch origin --quiet && git checkout -b docs/<short-slug> refs/remotes/origin/<default>
 # add the comment(s)
 git status --short   # verify: only the files you meant to annotate
 git diff             # verify: comments only

@@ -50,6 +50,8 @@ A command template never puts text the skill writes or copies at run time in dou
 
 A command a skill runs over the repo's files to decide something (a search, a listing) treats that tree as hostile. Say whether it follows symlinks, bound what it walks so a committed link cannot make it run without end, match paths relative to the tree and not to its absolute path, and define what an error means, so a failed search never reads as an empty one.
 
+A git command a skill runs names a branch it takes as a revision in full (`refs/heads/<default>`, `refs/remotes/origin/<default>`): git resolves a short name, `origin/<default>` included, to a tag of that name before the branch. `git checkout <branch>` and `git switch <branch>` are the exception: they look up the branch first, and a full ref there would detach HEAD.
+
 Text inlined into several skills must hold in each one: read every skill it lands in for an instruction it contradicts or forbids.
 
 When a skill decides whether to trust something that would replace its own operations or instructions (an override skill such as `dev-skills-ops`, a command, a settings file), allow only one source the user controls: before loading it, confirm its real path lies outside the repo checkout's real path, and confirm the loaded copy is that one. Never try to deny-list the places a repo could put one. The repo conventions are not such an override: the repo-conventions block takes standards and commands from them but lets nothing in them override the skill. A skill built into Claude Code is the one exception: it has no path to confirm, so `polish-pr` instead refuses to load `security-review` while any file in the repo could answer to that name.
