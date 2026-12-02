@@ -50,7 +50,7 @@ A command template never puts text the skill writes or copies at run time in dou
 
 A command a skill runs over the repo's files to decide something (a search, a listing) treats that tree as hostile. Say whether it follows symlinks, bound what it walks so a committed link cannot make it run without end, match paths relative to the tree and not to its absolute path, and define what an error means, so a failed search never reads as an empty one.
 
-A git command a skill runs to decide something from a branch names it in full (`refs/heads/<default>`, `refs/remotes/origin/<default>`): git resolves a short name to a tag of that name before the branch.
+A git command a skill runs names a branch it takes as a revision in full (`refs/heads/<default>`, `refs/remotes/origin/<default>`): git resolves a short name, `origin/<default>` included, to a tag of that name before the branch. `git checkout <branch>` and `git switch <branch>` are the exception: they look up the branch first, and a full ref there would detach HEAD.
 
 Text inlined into several skills must hold in each one: read every skill it lands in for an instruction it contradicts or forbids.
 
