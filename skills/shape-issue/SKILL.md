@@ -147,10 +147,6 @@ gh issue create --title '<title>' --body-file - <<'BODY'
 BODY
 ```
 
-Single quotes around the title (each `'` in it written `'\''`) and the quoted
-heredoc keep the shell from expanding the backticks and `$` that titles and
-markdown bodies carry.
-
 Report the issue URL. **Stop there.** Never go on to implementation. Suggest
 the next step instead: `/dev-skills:resolve-issue <N>` takes it from vetting to
 a merged PR unattended, while `/dev-skills:generate-pr-from-issue <N>` and then
