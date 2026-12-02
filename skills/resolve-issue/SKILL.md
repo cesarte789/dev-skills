@@ -482,9 +482,9 @@ Wait exactly as `polish-pr`'s done condition does — its re-check while the
 checks register, counted here from `gh pr create` since there is no ready mark,
 its `gh pr checks` poll, and its rule that a head whose checks are all
 `skipping`, or that has none, is not green — and merge only when that wait
-ends green: this PR skips `polish-pr`, so CI is its only gate. A failed
-check, or no checks at all, leaves the PR open and the run `stopped`, which
-also halts `resolve-issues` and `simplify-loop`.
+ends green: CI is this PR's only gate. A failed check, no checks at all, or a
+merge GitHub blocks leaves the PR open and the run `stopped`, which also halts
+`resolve-issues` and `simplify-loop`; never force the merge.
 On a default branch that requires no check, this wait is the only thing
 standing between a repo with no CI and an unchecked merge; required checks that
 path filters skip on a comment-only diff end here too. The pin, as in Stage 4,
@@ -496,8 +496,7 @@ the comment itself naming it. A comment-only diff changes no observable
 behavior, so it carries no test and skips `polish-pr` —
 there is nothing for a review loop to find. If the diff turns out to touch
 anything but comments, stop: that is a code change, and it does not belong to a
-rejected issue. As in Stage 4, if CI is not green or GitHub blocks the merge,
-leave the PR open and report it; never force it.
+rejected issue.
 
 In stop-before-merge mode (see Arguments), run everything in the block above
 through `gh pr create`, the comments-only check included, then skip the CI wait,
