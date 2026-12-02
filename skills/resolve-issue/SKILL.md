@@ -351,10 +351,11 @@ git checkout <default> && git pull --ff-only && git fetch --prune
 ```
 
 The PR body closes the issue on merge — confirm the issue actually went to
-closed. An issue still open after the merge stops the run. If GitHub refuses
-the merge (the head moved since Stage 3, a failing required check, a conflict,
-branch protection needing a human), **stop and report**; never force it. A moved head means the PR changed after its review,
-so it is a stop, not a retry.
+closed. If it is still open, the outcome is `stopped`; the compound step below
+still runs. If GitHub refuses the merge (the head moved since Stage 3, a
+failing required check, a conflict, branch protection needing a human),
+**stop and report**; never force it. A moved head means the PR changed after
+its review, so it is a stop, not a retry.
 
 **Then compound** — only after a confirmed merge, and only when a polish round
 fixed at least one finding. Run the **compound** skill on the merged PR, passing
@@ -362,7 +363,7 @@ the findings `polish-pr` reported as fixed or dismissed per round: this run is
 the only place they still exist. `compound` polishes and merges each guard PR
 it opens, or leaves it open and says why: never polish or merge one here.
 
-Whatever `compound` does, the outcome stays `merged`. Afterwards the tree must
+Whatever `compound` does, the outcome does not change. Afterwards the tree must
 be clean on `<default>`. `compound` ends there when every guard PR it opened
 merged, so anything else is a guard PR branch it stopped on or its leftover
 work (a half-proven guard, a reversed fix). Discard that
@@ -522,9 +523,8 @@ maps to one of them:
   - Stage 6 opened its comment-only PR after Stage 5 closed the issue. Give the
     PR number and the SHA from its `git rev-parse HEAD`, and mark it as a
     Stage 6 PR.
-- **`stopped`** — any other ending, which is every stop a stage states. Name
-  the stage that stopped the run and why, and what is left open, uncommitted
-  edits included.
+- **`stopped`** — any other ending. Name the stage that stopped the run and
+  why, and what is left open, uncommitted edits included.
 
 Then the details: whether GitHub enforced CI on the default branch or the run
 merged on observed green CI only (Stage 0), the issue URL, the vetting verdict
