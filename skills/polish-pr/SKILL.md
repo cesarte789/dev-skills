@@ -272,8 +272,7 @@ cap (default **20** — stop and report if reached, to avoid spinning):
    tests are the only gate.
 
 6. **Commit the round** with a conventional-commit message, then **push**, then
-   loop. On a ready PR the push kicks off the next CI run, which runs while you
-   review — step 1 of the next round picks up its result.
+   loop.
 
 ## Done condition
 
@@ -300,7 +299,7 @@ Stop when **all** hold:
   15 seconds. Frequent snapshots rather than one blocking watch: a wait that
   reports where the checks have got to every 15 seconds is one you can read and
   steer while it waits. `passed` is green. `failed` is a new finding — loop
-  again; the PR stays ready from here, so step 1 reads CI on every later round.
+  again (see step 1).
 
   `skipping` (every check skipped) is not green: CI never ran on the head —
   typically draft-skipping CI that does not also run on `ready_for_review`.
