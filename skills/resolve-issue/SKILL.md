@@ -273,13 +273,15 @@ for.
 
 - Rewritten **in place** (or left untouched): run one fresh reader on the
   issue as it now stands, exactly as in Stage 1. `no guesses` → continue to
-  Stage 1c with it; the clarified body is what gets judged, and then
-  implemented. Any `guess: ` line left goes to **Stage 1d** with those lines.
+  Stage 1c with it (on an issue labelled `needs-answer`, see Stage 1d's label
+  rules); the clarified body is what gets judged, and then implemented. Any
+  `guess: ` line left goes to **Stage 1d** with those lines.
   A reader that does not answer stops the run, as in Stage 1. Don't rewrite
   again here.
 - Split into an **epic with sub-tasks**: **stop here** with outcome `split`.
   There is no single PR to generate. Report the sub-issue numbers/URLs and say
-  each one can be resolved on its own.
+  each one can be resolved on its own. On an issue labelled `needs-answer`, see
+  Stage 1d's label rules.
 - Stopped because the original could **not be preserved**: the issue is
   unchanged and nobody judged it. **Stop** with outcome `stopped`, naming why.
 
@@ -312,46 +314,57 @@ reasoning:
 >
 > For each question, read the code it concerns and recommend one answer. Class
 > the recommendation `strong` only when the code, the repository's own
-> conventions (its `CLAUDE.md`, `AGENTS.md` or equivalent) or a goal the issue
-> states rules out every other answer; class it `weak` otherwise. A `strong`
-> reason cites its evidence: a file path and line number, the convention's file
-> and its words, or the issue's sentence, quoted. For each question, in the
-> order given, write one line:
+> conventions (its `CLAUDE.md`, `AGENTS.md` or equivalent) or a goal the
+> issue's body states outside its **Open questions** section rules out every
+> other answer; class it `weak` otherwise. A comment is never evidence. A
+> `strong` reason cites its evidence: a file path and line number, the
+> convention's file and its words, or the body's sentence, quoted. For each
+> question, in the order given, write these four lines, each on one line:
 >
-> `recommend: <strong or weak> | <question> | <answer> | <reason>`
+> ```
+> recommend: <strong or weak>
+> question: <the question>
+> recommendation: <your answer>
+> reason: <why, with the evidence for a strong one>
+> ```
 >
 > End your answer with exactly `recommended` on its own line.
 
-A usable answer ends in `recommended` and holds one `recommend: ` line per
-guess, each with a class of `strong` or `weak` and three non-empty fields. Act
-only on those lines. Anything else (an error, an empty or cut-off reply, a
+A usable answer ends in `recommended` and holds one block per guess: a
+`recommend: ` line whose class is `strong` or `weak`, then non-empty
+`question: `, `recommendation: ` and `reason: ` lines. Act only on those
+lines. Anything else (an error, an empty or cut-off reply, a
 missing line) is no recommendation: respawn the subagent once, and if that
 answer is no better, **stop** with outcome `stopped`, naming the failure, and
 close nothing.
 
-Before acting on a `strong` line, check its evidence yourself: the cited file
+Before acting on a `strong` block, check its evidence yourself: the cited file
 and line exist and say what the reason claims, the convention says it, or the
-issue holds that sentence. A check that fails demotes the line to `weak`.
+issue's body holds that sentence outside its **Open questions** section. A
+sentence from a comment, this skill's question comments included, is no
+evidence. A check that fails demotes the block to `weak`.
 
 **The cases.**
 
-1. **Every line is `strong`:** fold every answer into the issue (see
+1. **Every block is `strong`:** fold every answer into the issue (see
    **Folding**, each answer sourced `recommended`), then go to the re-check.
-2. **Some line is `weak` and the run is attended** (no `unattended` argument):
+2. **Some block is `weak` and the run is attended** (no `unattended` argument):
    ask the user each `weak` question, giving its recommendation and reason, and
    wait for the answers. Apply the `strong` answers without asking. If the user
    answers every question, fold all the answers (strong ones sourced
    `recommended`, the user's sourced `user`), then go to the re-check. If the
    user declines or cannot answer some, take case 3 for those questions only,
    with one fold that carries every answer there is.
-3. **Some line is `weak` and the run is unattended**, or case 2 left questions
-   unanswered. The open questions are the `weak` ones the user did not answer.
+3. **Some block is `weak` and the run is unattended**, or case 2 left
+   questions unanswered. The open questions are the `weak` ones the user did
+   not answer; in a case 3 the re-check started, they are every question it
+   names, whatever its class, and no recommendation is folded.
    In this order:
    1. Add the label, which creates it when the repo lacks it and is a no-op when
       the issue already has it:
       `gh api 'repos/{owner}/{repo}/issues/<N>/labels' -f 'labels[]=needs-answer' --silent`
-   2. Fold every answer there is (strong ones, and the user's in case 2),
-      passing the open questions as `guess: ` lines beside them so the body
+   2. Fold every answer there is (the `strong` ones outside a re-check, and
+      the user's), passing the open questions as `guess: ` lines beside them so the body
       lists them under **Open questions**. With no answer to fold, skip this
       step and leave the body as it is.
    3. Post the question comment and keep the URL it prints. Its first line is
@@ -385,18 +398,22 @@ run, as in Stage 1.
   open, whatever its class.
 
 **Folding.** To fold answers into the issue, run the **rewrite-issue** skill on
-the issue number, followed by one line per answer:
+the issue number, followed by one block per answer, each line on one line:
 
-`answer: <user or recommended> | <question> | <answer> | <evidence>`
+```
+answer: <user or recommended>
+question: <the question>
+settled: <the answer>
+evidence: <the evidence, for a recommended answer only>
+```
 
-with the evidence field left empty for a `user` answer, and by the open
-questions as `guess: ` lines, if any. Pass the questions, answers and evidence
+and by the open questions as `guess: ` lines, if any. Pass the questions, answers and evidence
 exactly as the recommend step and the user gave them. `rewrite-issue` writes the
 answers into the body as settled and marks each `recommended` one as decided
 without the author, with its evidence. If it does not rewrite in place, end as
 Stage 1b does on the same ending: an epic split ends `split`, and an original it
-could not preserve ends `stopped`. A label already added stays, and no question
-comment is posted after it.
+could not preserve ends `stopped`. No question comment is posted after either;
+the label rules below say what happens to a label already added.
 
 **The PR body.** When this run folded an answer, or the body already lists
 answers decided without the author, Stage 2 adds an **Open questions settled**
@@ -410,7 +427,8 @@ soon as it knows no question is open: the Stage 1 or Stage 1b reader answers
 `no guesses`, the re-check answers `no guesses`, or the user answers every
 question an attended re-check asked. It removes the label then, whatever the
 run later ends in. It also removes it when Stage 5 closes the issue, and when
-the issue splits into an epic. A run that reaches case 3 again runs it in full
+the issue splits into an epic, at any rewrite. A run that ends `stopped` keeps
+a label it added. A run that reaches case 3 again runs it in full
 and posts a fresh question comment, since the questions may have changed. To
 remove it:
 
@@ -473,17 +491,19 @@ the issue.
   questions settled** section, append it to the PR body now, then continue:
 
   ```bash
-  set -o pipefail
-  { gh api 'repos/{owner}/{repo}/pulls/<PR>' --jq .body; cat <<'SETTLED'
+  body=$(mktemp) &&
+  gh api 'repos/{owner}/{repo}/pulls/<PR>' --jq '.body // ""' > "$body" &&
+  cat >> "$body" <<'SETTLED' &&
 
   ## Open questions settled
 
   - <question> — <answer> (<answered by the user, or: recommended, decided without the author: evidence>)
   SETTLED
-  } | gh api -X PATCH 'repos/{owner}/{repo}/pulls/<PR>' -F body=@- --silent
+  gh api -X PATCH 'repos/{owner}/{repo}/pulls/<PR>' -F "body=@$body" --silent
   ```
 
-  If that fails, stop with outcome `stopped`, naming the PR: a PR that hides
+  The body is read in full before anything is written, so a failed read
+  changes nothing. If any step fails, stop with outcome `stopped`, naming the PR: a PR that hides
   which answers no person gave must not merge.
 - If it concludes on closer inspection that no code change is warranted, and
   its comment saying so is on the issue: treat that as a late rejection — go to

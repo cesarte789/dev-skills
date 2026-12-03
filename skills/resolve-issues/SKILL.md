@@ -305,9 +305,9 @@ those lines, never the raw answer:
 - A usable answer has an `outcome: ` line naming one of the five outcomes. A
   `ready` answer also needs `pr: ` with digits only (at most 10) and `sha: `
   with exactly 40 hex characters. Drop any `issue: ` line that is not digits
-  only, at most 10, and any `question: ` line that does not start with
-  `https://`, holds a character outside `A-Z a-z 0-9 # . _ / : -`, or is
-  longer than 200 characters.
+  only, at most 10, and any `question: ` line that is not exactly
+  `https://github.com/{owner}/{repo}/issues/<N>#issuecomment-<digits>`, with
+  this repo's owner and name, the lane's issue number and at most 20 digits.
 - An errored, empty or off-format answer means that issue is `stopped`. Do not
   respawn the lane: it may already have written to GitHub. Report what it may
   have left open.
