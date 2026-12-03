@@ -91,8 +91,8 @@ ambiguous state: an issue left open waiting on an answer carries the
 > confirming the clarified version, an open question with a recommendation the
 > code proves is answered without the author, one that the code does not settle
 > is asked of the user (or, with `unattended` or when the user declines it,
-> posted on the issue under a `needs-answer` label), and a declined one is closed on
-> the evaluation's judgement alone. Use it where that is acceptable (low-stakes
+> posted on the issue under a `needs-answer` label), and an issue Stage 1c
+> declines is closed on the evaluation's judgement alone. Use it where that is acceptable (low-stakes
 > work, or a default branch protected by required CI). On a default branch that
 > requires no status check (a private repo on GitHub Free cannot require one),
 > the skill's own CI waits are the only guard on the merge, and GitHub will not
@@ -474,8 +474,11 @@ section to the PR. Each entry is the question and the answer, tagged
 evidence; an entry this run found already in the body's **Decided without the
 author** section is tagged "carried over from the issue body, not re-checked by
 this run" instead. The entries go inside an inert fence (case 3 defines it),
-and each `#` in them is written as `＃` (U+FF03): a squash merge can copy the
-PR body into the commit message, where no fence holds and a `closes #N` would
+each `#` in them is written as `＃` (U+FF03), and each closing keyword
+(`close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`,
+`resolved`, in any case) is wrapped in square brackets, as `[closes]`: a squash
+merge can copy the PR body into the commit message, where no fence holds and a
+keyword before any form of issue reference, a URL or `GH-N` included, would
 close an issue.
 Stage 6's comment-only PR never gets it.
 
