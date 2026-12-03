@@ -82,6 +82,11 @@ answers no person gave. A split (step 3b) carries each answer, and each entry
 of that section verbatim, into every sub-issue its question concerns, so no
 entry is dropped.
 
+In every body this skill writes (the rewritten issue, each sub-issue, and the
+parent it turns into a tracking issue), write any `@` mention it carries from
+the issue or its comments in backticks outside the inert fences, so the
+rewrite notifies no one again.
+
 ## 2. Decide: single task or epic
 
 Use judgment. **Prefer a single, comprehensive issue.** Only split into an epic
@@ -90,10 +95,7 @@ cannot reasonably land in one pull request.
 
 ## 3a. If it's a single task — rewrite in place
 
-- Rewrite the body to state the primary objective clearly and briefly. Outside
-  the inert fences, write any `@` mention it carries from the issue or its
-  comments in backticks, here
-  and in every sub-issue body (3b), so the rewrite notifies no one again.
+- Rewrite the body to state the primary objective clearly and briefly.
 - Give it a concise conventional title (`feat: ...`, `fix: ...`, `refactor: ...`).
 - Preserve the original first: post the original title and body as a comment,
   then update the issue. Never retype the original into a command: it is text
