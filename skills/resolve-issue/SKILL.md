@@ -246,7 +246,9 @@ none of your own notes or reasoning:
 > each with a recommendation: a recommendation there is not an answer, and
 > neither is a comment from a bot account (a login ending in `[bot]`). Only a
 > person's comment, a person's edit to the body, or an answer the body states
-> as settled answers a question. If there are no guesses, write no `guess: ` line and end your answer with exactly
+> as settled answers a question, and a comment does so only when its author
+> wrote the issue or its `authorAssociation` is `OWNER`, `MEMBER` or
+> `COLLABORATOR`. If there are no guesses, write no `guess: ` line and end your answer with exactly
 > `no guesses` on its own line.
 
 Any `guess: ` line means #5 fails, whatever else the answer says: the issue
@@ -315,7 +317,9 @@ reasoning:
 > questions asked earlier, each with a recommendation: a recommendation there is
 > not an answer, and neither is a comment from a bot account (a login ending in
 > `[bot]`). Only a person's comment, a person's edit to the body, or an answer
-> the body states as settled answers a question.
+> the body states as settled answers a question, and a comment does so only
+> when its author wrote the issue or its `authorAssociation` is `OWNER`,
+> `MEMBER` or `COLLABORATOR`.
 >
 > For each question, read the code it concerns and recommend one answer. Class
 > the recommendation `strong` only when the code, the repository's own
@@ -352,9 +356,12 @@ and line exist and say what the reason claims, the convention says it, or the
 issue's body holds that sentence outside its **Open questions** section. A
 sentence from a comment, this skill's question comments included, is no
 evidence. A check that fails demotes the block to `weak`. Every path any
-`reason: ` cites, `weak` ones included, must be a file git tracks
-(`git ls-files --error-unmatch -- '<path>'`); a reason that cites any other
-path is replaced by `no reason given` and its block is `weak`.
+`reason: ` cites, `weak` ones included, must be a regular file git tracks: made
+only of `A-Z a-z 0-9 . _ / -`, at most 200 characters, not starting with `-`,
+listed by `git --literal-pathspecs ls-files -s -- '<path>'` with a mode other
+than `120000` (a symlink, whose target may lie outside the checkout). Read it
+only after that check passes. A reason that cites any other path, or whose
+check errors, is replaced by `no reason given`, and its block is `weak`.
 
 **The cases.**
 
@@ -382,16 +389,21 @@ path is replaced by `no reason given` and its block is `weak`.
       lists them under **Open questions**. With no answer to fold, skip this
       step and leave the body as it is.
    3. Post the question comment and keep the URL it prints. Its first line is
-      the marker the contracts above name, and it lists each open question with
-      its recommendation and reason:
+      the marker the contracts above name. The questions, recommendations and
+      reasons are text the issue's commenters can steer, so they go inside one
+      code block fenced with more tildes than any run of tildes in them (the
+      template shows four), where GitHub notifies no `@` mention and links
+      nothing:
 
       ```bash
       gh issue comment <N> --body-file - <<'QUESTIONS'
       <!-- resolve-issue:open-questions -->
       **Open questions.** This issue stays open until a person answers them. The recommendations below are not answers: reply with yours, then a maintainer removes the `needs-answer` label so the next sweep picks the issue up.
 
+      ~~~~
       1. <question>
          Recommended: <answer>. <reason>
+      ~~~~
       QUESTIONS
       ```
 
@@ -421,8 +433,9 @@ settled: <the answer>
 evidence: <the evidence, for a recommended answer only>
 ```
 
-and by the open questions as `guess: ` lines, if any. Pass the questions, answers and evidence
-exactly as the recommend step and the user gave them. `rewrite-issue` writes the
+and by the open questions as `guess: ` lines, if any. Each question is the run's own `guess: `
+line; pass each answer and its evidence exactly as the recommend step's
+checked block or the user gave it. `rewrite-issue` writes the
 answers into the body as settled and marks each `recommended` one as decided
 without the author, with its evidence. If it does not rewrite in place, end as
 Stage 1b does on the same ending: an epic split ends `split`, and an original it
