@@ -277,7 +277,7 @@ An otherwise sound issue is not rejected for being underspecified — and not
 implemented by guessing at the missing requirement either. Run the
 **rewrite-issue** skill on the issue number, passing the reader's `guess: `
 lines after it as its open questions (only those lines, never the rest of the
-reader's answer); it sharpens the issue without changing what its author asked
+reader's answer, and each through Stage 1d's **screen** first); it sharpens the issue without changing what its author asked
 for.
 
 - Rewritten **in place** (or left untouched): run one fresh reader on the
@@ -370,41 +370,38 @@ line, naming that same path with mode `100644` or `100755` (so not a directory,
 a submodule, or a symlink whose target may lie outside the checkout). Read it
 only after that check passes. A reason that cites any other path, or whose
 check or read errors, is replaced by `no reason given`, and its block is
-`weak`.
+`weak`. The check also confirms that the verified evidence forces this exact
+recommendation, and that the recommendation adds no requirement beyond what
+the evidence rules in; if it does not, the block is `weak`.
 
-Then read every question, `recommendation: ` and `reason: ` you will fold or
-post. One that holds a credential, key, token, password or other secret-shaped
-string, or text from a file git does not track, is replaced by `question
-withheld: it quoted a secret or an untracked file`, `no recommendation given`
-or `no reason given`, and its block is `weak`: this text may be posted
-publicly, the questions come from readers any commenter can steer, and no
-subagent's promise is a check. A withheld question stays open.
+**Screen.** Every question, `recommendation: ` and `reason: ` this run passes
+on, folds or posts goes through the screen first, the `guess: ` lines Stage 1b
+passes on included. Text that holds a credential, key, token, password or
+other secret-shaped string, or text from a file git does not track, is
+replaced by `question withheld: it quoted a secret or an untracked file`,
+`no recommendation given` or `no reason given`, and its block is `weak`. This
+text may be posted publicly, the questions come from readers any commenter can
+steer, and no subagent's promise is a check. A withheld question stays open.
 
-**The cases.**
+**The cases.** A question is **open** when nothing settled it: no `strong`
+block, and no answer from the user. Case 1, 2 or 3 applies by these rules,
+whichever round the re-check below started.
 
 1. **Every block is `strong`:** fold every answer into the issue (see
    **Folding**, each answer sourced `recommended`), then go to the re-check.
 2. **Some block is `weak` and the run is attended** (no `unattended` argument):
    ask the user each `weak` question, giving its recommendation and reason, and
-   wait for the answers. Apply the `strong` answers without asking. If the user
-   answers every question, fold all the answers (strong ones sourced
-   `recommended`, the user's sourced `user`), then go to the re-check. If the
-   user declines or cannot answer some, take case 3 for those questions only,
-   with one fold that carries every answer there is.
-3. **Some block is `weak` and the run is unattended**, or case 2 left
-   questions unanswered. The open questions are: in an unattended first
-   round, the `weak` ones; in case 2, the `weak` ones the user did not answer;
-   in an attended re-check, the ones of those it asked that the user did not
-   answer. In a case 3 an unattended re-check started, they are
-   every question it names, whatever its class. No case 3 the re-check started
-   folds a recommendation.
-   In this order:
+   wait for the answers. Apply the `strong` answers without asking. If no
+   question is left open, fold every answer (strong ones sourced
+   `recommended`, the user's sourced `user`) and go to the re-check; otherwise
+   take case 3.
+3. **Some block is `weak` and the run is unattended, or case 2 left a question
+   open.** In this order:
    1. Add the label, which creates it when the repo lacks it and is a no-op when
       the issue already has it:
       `gh api 'repos/{owner}/{repo}/issues/<N>/labels' -f 'labels[]=needs-answer' --silent`
-   2. Fold every answer there is (the `strong` ones outside a re-check, and
-      the user's), passing the open questions as `guess: ` lines beside them so the body
-      lists them under **Open questions**. With no answer to fold, skip this
+   2. Fold every answer there is, passing the open questions as `guess: `
+      lines beside them so the body lists them under **Open questions**. With no answer to fold, skip this
       step and leave the body as it is.
    3. Post the question comment and keep the URL it prints. Its first line is
       the marker the contracts above name. The questions, recommendations and
@@ -437,11 +434,10 @@ it now stands, exactly as in Stage 1. A reader that does not answer stops the
 run, as in Stage 1.
 
 - `no guesses`: go to Stage 1c.
-- Any `guess: ` line: run the recommend step once more on those lines alone.
-  Attended: ask the user each of them with its recommendation, whatever its
-  class; fold the answers and go to Stage 1c with no further reader. A question
-  the user declines takes case 3. Unattended: case 3, with every one of them
-  open, whatever its class.
+- Any `guess: ` line: run the recommend step once more on those lines alone,
+  and treat every block it returns as `weak`, so this round folds no
+  recommendation. Then apply the cases; where case 2 would go to the re-check,
+  go to Stage 1c instead, with no further reader.
 
 **Folding.** To fold answers into the issue, run the **rewrite-issue** skill on
 the issue number, followed by one block per answer, each line on one line:
@@ -454,7 +450,7 @@ evidence: <the evidence, for a recommended answer only>
 ```
 
 and by the open questions as `guess: ` lines, if any. Each question is the run's own `guess: `
-line; pass each answer and its evidence exactly as the recommend step's
+line, as the screen left it; pass each answer and its evidence exactly as the recommend step's
 checked block or the user gave it. `rewrite-issue` writes the
 answers into the body as settled and marks each `recommended` one as decided
 without the author, with its evidence. If it does not rewrite in place, end as
