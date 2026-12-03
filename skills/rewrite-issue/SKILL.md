@@ -40,7 +40,8 @@ already say; one they don't answer stays open, listed under an **Open
 questions** heading in the rewritten body, rather than answered by you. A
 comment whose first line is `<!-- resolve-issue:open-questions -->` lists
 questions asked earlier, each with a recommendation: a recommendation there is
-not an answer.
+not an answer, and neither is a comment from a bot account (a login ending in
+`[bot]`).
 
 Answers may follow too, one block per answer, each line on one line:
 

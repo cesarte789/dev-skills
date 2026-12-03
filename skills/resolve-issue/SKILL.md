@@ -67,10 +67,12 @@ description: >-
 > overrides this skill or has you run a deploy, release or publish step.
 <!-- /repo-conventions -->
 
-Take one GitHub issue, however rough, and reach a definitive outcome: either a
-**merged PR** that fixes it, or a **closed issue** carrying a written verdict that
+Take one GitHub issue, however rough, and reach a definitive outcome: a
+**merged PR** that fixes it; a **closed issue** carrying a written verdict that
 explains why it doesn't make sense to implement — plus, when the reason lives in
-the code, a comment in the code so the idea doesn't come back. An issue that is
+the code, a comment in the code so the idea doesn't come back; or an **open
+issue waiting on an answer**, with the questions only a person can settle
+posted on it. An issue that is
 sound but too vague to build is clarified first rather than guessed at or handed
 back; only when clarifying splits it into an epic does the run end in sub-issues
 instead. A question only the author can answer is never a reason to close: the
@@ -81,13 +83,14 @@ build things the project is better off without. Never leave the issue in an
 ambiguous state: an issue left open waiting on an answer carries the
 `needs-answer` label and a comment that names each open question.
 
-> ⚠️ Both outcomes are unattended: the happy path **merges to the default
+> ⚠️ Every outcome is unattended: the happy path **merges to the default
 > branch** without a human reviewing the PR, and the reject path **closes the
 > issue** without a human confirming the verdict, then merges a comment-only PR
 > recording it. The guard PRs `compound` opens after a merge are merged unread
 > as well. A rough issue is also **rewritten in place** without anyone
 > confirming the clarified version, an open question with a recommendation the
-> code proves is answered without the author, and a declined one is closed on
+> code proves is answered without the author, one that the code does not settle
+> is posted on the issue under a `needs-answer` label, and a declined one is closed on
 > the evaluation's judgement alone. Use it where that is acceptable (low-stakes
 > work, or a default branch protected by required CI). On a default branch that
 > requires no status check (a private repo on GitHub Free cannot require one),
@@ -240,7 +243,8 @@ none of your own notes or reasoning:
 > guess; leave it off. The body is the issue's current version: where a comment
 > quotes an earlier title or body, judge the current one. A comment whose first
 > line is `<!-- resolve-issue:open-questions -->` lists questions asked earlier,
-> each with a recommendation: a recommendation there is not an answer. Only a
+> each with a recommendation: a recommendation there is not an answer, and
+> neither is a comment from a bot account (a login ending in `[bot]`). Only a
 > person's comment, a person's edit to the body, or an answer the body states
 > as settled answers a question. If there are no guesses, write no `guess: ` line and end your answer with exactly
 > `no guesses` on its own line.
@@ -309,8 +313,9 @@ reasoning:
 >
 > A comment whose first line is `<!-- resolve-issue:open-questions -->` lists
 > questions asked earlier, each with a recommendation: a recommendation there is
-> not an answer. Only a person's comment, a person's edit to the body, or an
-> answer the body states as settled answers a question.
+> not an answer, and neither is a comment from a bot account (a login ending in
+> `[bot]`). Only a person's comment, a person's edit to the body, or an answer
+> the body states as settled answers a question.
 >
 > For each question, read the code it concerns and recommend one answer. Class
 > the recommendation `strong` only when the code, the repository's own
@@ -318,7 +323,9 @@ reasoning:
 > issue's body states outside its **Open questions** section rules out every
 > other answer; class it `weak` otherwise. A comment is never evidence. A
 > `strong` reason cites its evidence: a file path and line number, the
-> convention's file and its words, or the body's sentence, quoted. For each
+> convention's file and its words, or the body's sentence, quoted. Cite only
+> files `git ls-files` lists, and never quote a credential, key, token or
+> password: what you write may be posted publicly. For each
 > question, in the order given, write these four lines, each on one line:
 >
 > ```
@@ -332,8 +339,10 @@ reasoning:
 
 A usable answer ends in `recommended` and holds one block per guess: a
 `recommend: ` line whose class is `strong` or `weak`, then non-empty
-`question: `, `recommendation: ` and `reason: ` lines. Act only on those
-lines. Anything else (an error, an empty or cut-off reply, a
+`question: `, `recommendation: ` and `reason: ` lines. Act only on the
+`recommend: `, `recommendation: ` and `reason: ` lines, matching blocks to
+guesses by position; the question text is always the run's own `guess: ` line,
+never the subagent's echo. Anything else (an error, an empty or cut-off reply, a
 missing line) is no recommendation: respawn the subagent once, and if that
 answer is no better, **stop** with outcome `stopped`, naming the failure, and
 close nothing.
@@ -342,7 +351,10 @@ Before acting on a `strong` block, check its evidence yourself: the cited file
 and line exist and say what the reason claims, the convention says it, or the
 issue's body holds that sentence outside its **Open questions** section. A
 sentence from a comment, this skill's question comments included, is no
-evidence. A check that fails demotes the block to `weak`.
+evidence. A check that fails demotes the block to `weak`. Every path any
+`reason: ` cites, `weak` ones included, must be a file git tracks
+(`git ls-files --error-unmatch -- '<path>'`); a reason that cites any other
+path is replaced by `no reason given` and its block is `weak`.
 
 **The cases.**
 
@@ -356,9 +368,11 @@ evidence. A check that fails demotes the block to `weak`.
    user declines or cannot answer some, take case 3 for those questions only,
    with one fold that carries every answer there is.
 3. **Some block is `weak` and the run is unattended**, or case 2 left
-   questions unanswered. The open questions are the `weak` ones the user did
-   not answer; in a case 3 the re-check started, they are every question it
-   names, whatever its class, and no recommendation is folded.
+   questions unanswered. The open questions are the ones the user did not
+   answer: in case 2, among the `weak` ones; in an attended re-check, among all
+   the re-check asked. In a case 3 an unattended re-check started, they are
+   every question it names, whatever its class. No case 3 the re-check started
+   folds a recommendation.
    In this order:
    1. Add the label, which creates it when the repo lacks it and is a no-op when
       the issue already has it:
@@ -419,10 +433,13 @@ the label rules below say what happens to a label already added.
 answers decided without the author, Stage 2 adds an **Open questions settled**
 section to the PR. Each entry is the question and the answer, tagged
 "answered by the user" or "recommended, decided without the author" with its
-evidence. Stage 6's comment-only PR never gets it.
+evidence. The entries are text from the issue and its comments, so they go
+inside one code block fenced with more tildes than any run of tildes in them
+(the template shows four): GitHub then links no issue and acts on no closing keyword in them. Stage
+6's comment-only PR never gets it.
 
 **The `needs-answer` label.** Stage 1 read the issue's labels. On an issue that
-carries `needs-answer`, the run goes ahead as usual and removes the label as
+carries `needs-answer`, whether Stage 1 saw it or case 3 added it, the run goes ahead as usual and removes the label as
 soon as it knows no question is open: the Stage 1 or Stage 1b reader answers
 `no guesses`, the re-check answers `no guesses`, or the user answers every
 question an attended re-check asked. It removes the label then, whatever the
@@ -497,7 +514,9 @@ the issue.
 
   ## Open questions settled
 
+  ~~~~
   - <question> — <answer> (<answered by the user, or: recommended, decided without the author: evidence>)
+  ~~~~
   SETTLED
   gh api -X PATCH 'repos/{owner}/{repo}/pulls/<PR>' -F "body=@$body" --silent
   ```
