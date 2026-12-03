@@ -92,8 +92,7 @@ ambiguous state: an issue left open waiting on an answer carries the
 > recording it. The guard PRs `compound` opens after a merge are merged unread
 > as well. A rough issue is also **rewritten in place** without anyone
 > confirming the clarified version, an open question with a `strong`
-> recommendation (the code, the conventions or the issue's stated goal rule out
-> every other answer) is answered without the author, one without
+> recommendation (Stage 1d defines it) is answered without the author, any other
 > is asked of the user (or, with `unattended` or when the user declines it,
 > posted on the issue under a `needs-answer` label), and an issue Stage 1c
 > declines is closed on the evaluation's judgement alone. Use it where that is acceptable (low-stakes
