@@ -96,7 +96,7 @@ Run these stages in order. Capture the issue and PR numbers as you go.
 3. **Resolve.** Run the **resolve-issue** skill on that issue number, followed
    by `unattended`. It vets
    the issue, implements it as a PR, polishes it and merges it — or closes it
-   with a verdict. Everything about building, polishing and merging lives
+   with a verdict, or leaves it open with its questions posted. Everything about building, polishing and merging lives
    there; react only to the outcome its report opens with:
    - **`merged`** or **`rejected`** — continue to stage 4.
    - **Anything else — stop the loop** and report what it left open; never

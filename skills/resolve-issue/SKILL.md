@@ -78,7 +78,8 @@ posted on it. An issue that is
 sound but too vague to build is clarified first rather than guessed at or handed
 back; only when clarifying splits it into an epic does the run end in sub-issues
 instead. A question only the author can answer is never a reason to close: the
-run settles it on a recommendation the code proves, asks the user, or leaves the
+run settles it on a `strong` recommendation (Stage 1d defines it), asks the
+user, or leaves the
 issue open with the question posted (Stage 1d). A valid issue that would grow the system is then weighed on whether it
 is worth its permanent cost, because a run this unattended should not be able to
 build things the project is better off without. Never leave the issue in an
@@ -90,8 +91,9 @@ ambiguous state: an issue left open waiting on an answer carries the
 > issue** without a human confirming the verdict, then merges a comment-only PR
 > recording it. The guard PRs `compound` opens after a merge are merged unread
 > as well. A rough issue is also **rewritten in place** without anyone
-> confirming the clarified version, an open question with a recommendation the
-> code proves is answered without the author, one that the code does not settle
+> confirming the clarified version, an open question with a `strong`
+> recommendation (the code, the conventions or the issue's stated goal rule out
+> every other answer) is answered without the author, one without
 > is asked of the user (or, with `unattended` or when the user declines it,
 > posted on the issue under a `needs-answer` label), and an issue Stage 1c
 > declines is closed on the evaluation's judgement alone. Use it where that is acceptable (low-stakes
@@ -306,8 +308,8 @@ for.
 
 Rewriting sharpens an intent that is there; it cannot supply one that isn't. A
 guess that survives the rewrite is a question the issue does not answer. It is
-never a reason to reject or close the issue: Stage 1d settles it where the code
-proves the answer, and otherwise puts it to a person.
+never a reason to reject or close the issue: Stage 1d settles it on a `strong`
+recommendation, and otherwise puts it to a person.
 
 ## Stage 1d — Settle open questions
 

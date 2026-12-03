@@ -319,7 +319,9 @@ Act on each outcome:
 - **`rejected`**: the issue is resolved, and its lane continues.
 - **`split`**: report the sub-issues. The lane continues (see Counting for the
   slot).
-- **`needs-answer`**: report the question comment's URL. The lane continues
+- **`needs-answer`**: report the question comment's URL, or, when the lane
+  returned no valid `question: ` line, the issue's URL with a note that the
+  comment's URL was not returned. The lane continues
   (see Counting for the slot).
 - **`stopped`**: freeze the queue (stage 7).
 
@@ -522,8 +524,9 @@ candidate:
 
 2. **Run the `resolve-issue` skill** on its number, followed by `unattended`.
    It vets the issue against the
-   code and then either implements, polishes and merges a PR, or closes the issue
-   with a verdict comment.
+   code and then implements, polishes and merges a PR, closes the issue with a
+   verdict comment, or leaves it open with its questions posted
+   (`needs-answer`).
 
 3. **Sync `<default>` again** (stage 1's last command; its two checks run
    once per sweep) before the next issue, so its vetting sees whatever just
@@ -542,7 +545,8 @@ React only to the outcome `resolve-issue`'s report opens with:
   and **continue**. They belong to the next sweep, not this one — the snapshot
   was taken before they existed.
 - **`needs-answer`** — blocks only that issue: report the question comment's
-  URL and **continue**.
+  URL (or, as stage 5 says, the issue's URL when none came back) and
+  **continue**.
 - **`stopped`** — **stop the sweep** and report what it left open; never pile
   more unattended merges on top of it, and never force a blocked merge.
 
@@ -573,7 +577,8 @@ Summarize the whole sweep:
   `resolve-issue`'s outcome name with the PR or verdict, or skipped and why.
   Name every issue the queue deferred, and every one never attempted.
 - **Waiting on an answer**, as a category of its own: the issues that ended
-  `needs-answer` in this sweep, each with its question comment's URL, and the
+  `needs-answer` in this sweep, each with its question comment's URL (or its
+  issue's URL, noted, when none came back), and the
   issues skipped at stage 2 for the `needs-answer` label, marked still waiting.
 - The totals: how many changes landed, how many issues were rejected, how many
   were skipped.
