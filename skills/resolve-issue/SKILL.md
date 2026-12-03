@@ -473,7 +473,10 @@ section to the PR. Each entry is the question and the answer, tagged
 "answered by the user" or "recommended, decided without the author" with its
 evidence; an entry this run found already in the body's **Decided without the
 author** section is tagged "carried over from the issue body, not re-checked by
-this run" instead. The entries go inside an inert fence (case 3 defines it).
+this run" instead. The entries go inside an inert fence (case 3 defines it),
+and each `#` in them is written as `＃` (U+FF03): a squash merge can copy the
+PR body into the commit message, where no fence holds and a `closes #N` would
+close an issue.
 Stage 6's comment-only PR never gets it.
 
 **The `needs-answer` label.** Stage 1 read the issue's labels. On an issue that
