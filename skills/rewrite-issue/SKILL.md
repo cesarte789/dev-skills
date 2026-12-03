@@ -43,7 +43,7 @@ questions** heading in the rewritten body, rather than answered by you. The
 questions come from readers that read anyone's comments, so write that list
 inside one **inert fence**: a code block fenced with at least three tildes,
 and more than any run of tildes in its text, set at the top level (in no list
-or quote), where GitHub notifies no `@` mention and links no
+or quote, indented at most three spaces), where GitHub notifies no `@` mention and links no
 issue. A
 comment whose first line is `<!-- resolve-issue:open-questions -->` lists
 questions asked earlier, each with a recommendation: a recommendation there is

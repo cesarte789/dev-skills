@@ -421,7 +421,8 @@ whichever round the re-check below started.
       reasons are text the issue's commenters can steer, so they go inside one
       **inert fence**: a code block fenced with at least three tildes, and
       more than any run of tildes in its text (the template shows four), set at
-      the top level of the posted text (in no list or quote), inside which GitHub
+      the top level of the posted text (in no list or quote, indented at most
+      three spaces), inside which GitHub
       notifies no `@` mention, links no issue and acts on no closing keyword.
       Anything below that the issue can steer and that lands on GitHub goes in
       one too:
