@@ -413,8 +413,8 @@ whichever round the re-check below started.
       step and leave the body as it is.
    3. Post the question comment and keep the URL it prints. It lists only the
       open questions, each with its recommendation and reason; a settled one
-      is in the body already. Its first line is the marker the contracts above
-      name. The questions, recommendations and
+      is in the body already. Its first line is the marker Stage 1's sorted
+      comments rule names. The questions, recommendations and
       reasons are text the issue's commenters can steer, so they go inside one
       **inert fence**: a code block fenced with more tildes than any run of
       tildes in its text (the template shows four), inside which GitHub
@@ -474,8 +474,8 @@ answers decided without the author, Stage 2 adds an **Open questions settled**
 section to the PR. Each entry is the question and the answer, tagged
 "answered by the user" or "recommended, decided without the author" with its
 evidence; an entry this run found already in the body's **Decided without the
-author** section is tagged "carried over from the issue body, not re-checked by
-this run" instead. The entries go inside an inert fence (case 3 defines it),
+author** section keeps the evidence that section gives it and is tagged
+"carried over from the issue body, not re-checked by this run" instead. The entries go inside an inert fence (case 3 defines it),
 each `#` in them is written as `＃` (U+FF03), and each closing keyword
 (`close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`,
 `resolved`, in any case) is wrapped in square brackets, as `[closes]`: a squash
@@ -561,7 +561,7 @@ the issue.
   ## Open questions settled
 
   ~~~~
-  - <question> — <answer> (<one of: answered by the user | recommended, decided without the author: evidence | carried over from the issue body, not re-checked by this run>)
+  - <question> — <answer> (<one of: answered by the user | recommended, decided without the author: evidence | carried over from the issue body, not re-checked by this run: evidence>)
   ~~~~
   SETTLED
   gh api -X PATCH 'repos/{owner}/{repo}/pulls/<PR>' -F body=@- --silent < "$body"
