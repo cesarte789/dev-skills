@@ -13,7 +13,9 @@ description: >-
   records the reasoning as a comment in the code when the reason is a durable
   property of the code. Use when you want an issue handled autonomously from
   triage to merge, however rough the issue is. Pass the issue number (e.g.
-  "42"). Chains vet -> rewrite-issue (only when vague) -> evaluate-issue (only
+  "42"), and `unattended` to post open questions instead of asking. Chains
+  vet -> rewrite-issue (only when vague) -> settle open questions (only when a
+  guess survives) -> evaluate-issue (only
   when it would grow the system) -> generate-pr-from-issue -> polish-pr ->
   merge -> compound (only when polish fixed something; it merges its own
   guard PRs unattended).
@@ -457,8 +459,9 @@ evidence: <the evidence, for a recommended answer only>
 ```
 
 and by the open questions as `guess: ` lines, if any. Each question is the run's own `guess: `
-line, as the screen left it; pass each answer and its evidence exactly as the recommend step's
-checked block or the user gave it. `rewrite-issue` writes the
+line, as the screen left it; pass each answer and its evidence as the
+recommend step's checked block or the user gave it, with any line breaks
+joined into spaces so each field stays on one line. `rewrite-issue` writes the
 answers into the body as settled and marks each `recommended` one as decided
 without the author, with its evidence. If it does not rewrite in place, end as
 Stage 1b does on the same ending: an epic split ends `split`, and an original it

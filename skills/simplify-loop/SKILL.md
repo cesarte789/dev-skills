@@ -6,7 +6,8 @@ description: >-
   to merge-ready, merge it, then re-analyze the now-simpler code and repeat. Use
   for an autonomous cleanup run. Optionally pass a max number of iterations and/or
   an area (e.g. "5 src/ui"). Chains propose-issues -> resolve-issue (vet -> PR
-  -> polish -> merge, or close with a verdict), in a loop. NOTE: merges to the
+  -> polish -> merge, close with a verdict, or stop on questions only a person
+  can answer), in a loop. NOTE: merges to the
   default branch, compound's guard PRs included, and closes issues without
   human vetting of each idea or PR — use only where that is acceptable.
 ---
