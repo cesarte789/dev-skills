@@ -92,14 +92,16 @@ Run these stages in order. Capture the issue and PR numbers as you go.
      for a human. The loop never deletes a feature on its own. Labels that
      cannot be read stop the loop the same way.
 
-3. **Resolve.** Run the **resolve-issue** skill on that issue number. It vets
+3. **Resolve.** Run the **resolve-issue** skill on that issue number, followed
+   by `unattended`. It vets
    the issue, implements it as a PR, polishes it and merges it — or closes it
    with a verdict. Everything about building, polishing and merging lives
    there; react only to the outcome its report opens with:
    - **`merged`** or **`rejected`** — continue to stage 4.
    - **Anything else — stop the loop** and report what it left open; never
      pile more autonomous merges on top of it. (`split` means a sharp proposal
-     came out vague.)
+     came out vague. On `needs-answer`, report the question comment's URL: the
+     proposal needs a person's answer before it can ship.)
 
 4. **Loop.** Increment the resolved-count. If it is below `<max-iterations>`, go
    back to stage 1 and analyze the freshly-merged tree for the next
@@ -115,7 +117,8 @@ stage 2: `propose-issues` filed nothing, or filed a
 removal proposal; stage 3:
 `resolve-issue` ended neither `merged` nor `rejected`; stage 4: cap reached),
 and anything left open (a removal proposal, a PR that stalled in polish, a
-blocked merge, sub-issues from a split). After the per-iteration lines, list every guard PR
+blocked merge, sub-issues from a split, a proposal waiting on an answer with
+its question comment's URL). After the per-iteration lines, list every guard PR
 `compound` opened during the run with its state: merged, or left open and why
 (or say none did), then each **Plugin
 suggestions** entry `resolve-issue` reported, verbatim: in a consuming
