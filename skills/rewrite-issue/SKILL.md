@@ -25,7 +25,9 @@ description: >-
 > and `$`.
 
 Clarify an issue without changing its intent. **Preserve the original author's
-meaning** — clarify and structure, don't add new requirements.
+meaning** — clarify and structure, don't add new requirements. The one
+exception is the `answer: ` blocks a caller passes (step 1): each is a
+decision already made, so it goes into the body as given.
 
 ## 1. Read the issue
 

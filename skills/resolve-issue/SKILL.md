@@ -83,14 +83,15 @@ build things the project is better off without. Never leave the issue in an
 ambiguous state: an issue left open waiting on an answer carries the
 `needs-answer` label and a comment that names each open question.
 
-> ⚠️ Every outcome is unattended: the happy path **merges to the default
+> ⚠️ Every outcome but asking the user is unattended: the happy path **merges to the default
 > branch** without a human reviewing the PR, and the reject path **closes the
 > issue** without a human confirming the verdict, then merges a comment-only PR
 > recording it. The guard PRs `compound` opens after a merge are merged unread
 > as well. A rough issue is also **rewritten in place** without anyone
 > confirming the clarified version, an open question with a recommendation the
 > code proves is answered without the author, one that the code does not settle
-> is posted on the issue under a `needs-answer` label, and a declined one is closed on
+> is asked of the user (or, with `unattended` or when the user declines it,
+> posted on the issue under a `needs-answer` label), and a declined one is closed on
 > the evaluation's judgement alone. Use it where that is acceptable (low-stakes
 > work, or a default branch protected by required CI). On a default branch that
 > requires no status check (a private repo on GitHub Free cannot require one),
@@ -371,11 +372,13 @@ only after that check passes. A reason that cites any other path, or whose
 check or read errors, is replaced by `no reason given`, and its block is
 `weak`.
 
-Then read every `recommendation: ` and `reason: ` you will fold or post. One
-that holds a credential, key, token, password or other secret-shaped string,
-or text from a file git does not track, is replaced by `no recommendation
-given` or `no reason given`, and its block is `weak`: this text may be posted
-publicly, and the subagent's own promise not to quote secrets is not a check.
+Then read every question, `recommendation: ` and `reason: ` you will fold or
+post. One that holds a credential, key, token, password or other secret-shaped
+string, or text from a file git does not track, is replaced by `question
+withheld: it quoted a secret or an untracked file`, `no recommendation given`
+or `no reason given`, and its block is `weak`: this text may be posted
+publicly, the questions come from readers any commenter can steer, and no
+subagent's promise is a check. A withheld question stays open.
 
 **The cases.**
 
