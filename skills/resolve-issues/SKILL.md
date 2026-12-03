@@ -578,9 +578,9 @@ Summarize the whole sweep:
   `resolve-issue`'s outcome name with the PR or verdict, or skipped and why.
   Name every issue the queue deferred, and every one never attempted.
 - **Waiting on an answer**, as a category of its own: the issues that ended
-  `needs-answer` in this sweep, each with its question comment's URL (or its
-  issue's URL, noted, when none came back), and the
-  issues skipped at stage 2 for the `needs-answer` label, marked still waiting.
+  `needs-answer` in this sweep, each with the URL stage 5 says to report, and
+  the issues skipped at stage 2 for the `needs-answer` label, marked still
+  waiting.
 - The totals: how many changes landed, how many issues were rejected, how many
   were skipped.
 - The stage and mode whose rule ended the sweep, e.g. stage 1: dirty tree or unpushed commits,
