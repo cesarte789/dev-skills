@@ -149,8 +149,11 @@ BODY
 
 Report the issue URL. **Stop there.** Never go on to implementation. Suggest
 the next step instead: `/dev-skills:resolve-issue <N>` takes it from vetting to
-a merged PR unattended, while `/dev-skills:generate-pr-from-issue <N>` and then
-`/dev-skills:polish-pr` stop short of the merge for the user to make.
+a merged PR, a closing verdict or sub-issues, asking you about any question it
+cannot settle alone (its Stage 1d says which) and leaving the issue open with
+the question posted if you decline, while
+`/dev-skills:generate-pr-from-issue <N>` and then `/dev-skills:polish-pr` stop
+short of the merge for the user to make.
 
 ## Report
 
