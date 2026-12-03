@@ -328,7 +328,8 @@ reasoning:
 > For each question, read the code it concerns and recommend one answer. Class
 > the recommendation `strong` only when the code, the repository's own
 > conventions (its `CLAUDE.md`, `AGENTS.md` or equivalent) or a goal the
-> issue's body states outside its **Open questions** section rules out every
+> issue's body states outside its **Open questions** and **Decided without the
+> author** sections rules out every
 > other answer; class it `weak` otherwise. A comment is never evidence. A
 > `strong` reason cites its evidence: a file path and line number, the
 > convention's file and its words, or the body's sentence, quoted. Cite only
@@ -357,15 +358,24 @@ close nothing.
 
 Before acting on a `strong` block, check its evidence yourself: the cited file
 and line exist and say what the reason claims, the convention says it, or the
-issue's body holds that sentence outside its **Open questions** section. A
+issue's body holds that sentence outside its **Open questions** and **Decided
+without the author** sections (an earlier run's guess proves nothing). A
 sentence from a comment, this skill's question comments included, is no
 evidence. A check that fails demotes the block to `weak`. Every path any
 `reason: ` cites, `weak` ones included, must be a regular file git tracks: made
 only of `A-Z a-z 0-9 . _ / -`, at most 200 characters, not starting with `-`,
-listed by `git --literal-pathspecs ls-files -s -- '<path>'` with a mode other
-than `120000` (a symlink, whose target may lie outside the checkout). Read it
+for which `git --literal-pathspecs ls-files -s -- '<path>'` prints exactly one
+line, naming that same path with mode `100644` or `100755` (so not a directory,
+a submodule, or a symlink whose target may lie outside the checkout). Read it
 only after that check passes. A reason that cites any other path, or whose
-check errors, is replaced by `no reason given`, and its block is `weak`.
+check or read errors, is replaced by `no reason given`, and its block is
+`weak`.
+
+Then read every `recommendation: ` and `reason: ` you will fold or post. One
+that holds a credential, key, token, password or other secret-shaped string,
+or text from a file git does not track, is replaced by `no recommendation
+given` or `no reason given`, and its block is `weak`: this text may be posted
+publicly, and the subagent's own promise not to quote secrets is not a check.
 
 **The cases.**
 
@@ -379,9 +389,10 @@ check errors, is replaced by `no reason given`, and its block is `weak`.
    user declines or cannot answer some, take case 3 for those questions only,
    with one fold that carries every answer there is.
 3. **Some block is `weak` and the run is unattended**, or case 2 left
-   questions unanswered. The open questions are the ones the user did not
-   answer: in case 2, among the `weak` ones; in an attended re-check, among all
-   the re-check asked. In a case 3 an unattended re-check started, they are
+   questions unanswered. The open questions are: in an unattended first
+   round, the `weak` ones; in case 2, the `weak` ones the user did not answer;
+   in an attended re-check, the ones of those it asked that the user did not
+   answer. In a case 3 an unattended re-check started, they are
    every question it names, whatever its class. No case 3 the re-check started
    folds a recommendation.
    In this order:
@@ -534,10 +545,10 @@ the issue.
   ## Open questions settled
 
   ~~~~
-  - <question> — <answer> (<answered by the user, or: recommended, decided without the author: evidence>)
+  - <question> — <answer> (<one of: answered by the user | recommended, decided without the author: evidence | carried over from the issue body, not re-checked by this run>)
   ~~~~
   SETTLED
-  gh api -X PATCH 'repos/{owner}/{repo}/pulls/<PR>' -F "body=@$body" --silent
+  gh api -X PATCH 'repos/{owner}/{repo}/pulls/<PR>' -F body=@- --silent < "$body"
   ```
 
   The body is read in full before anything is written, so a failed read
