@@ -308,7 +308,8 @@ those lines, never the raw answer:
   with exactly 40 hex characters. Drop any `issue: ` line that is not digits
   only, at most 10, and any `question: ` line that is not exactly
   `https://github.com/{owner}/{repo}/issues/<N>#issuecomment-<digits>`, with
-  this repo's owner and name, the lane's issue number and at most 20 digits.
+  this repo's owner and name (compared ignoring ASCII case, as GitHub does),
+  the lane's issue number and at most 20 digits.
 - An errored, empty or off-format answer means that issue is `stopped`. Do not
   respawn the lane: it may already have written to GitHub. Report what it may
   have left open.
