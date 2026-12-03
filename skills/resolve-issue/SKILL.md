@@ -397,6 +397,9 @@ whichever round the re-check below started.
 
 1. **Every block is `strong`:** fold every answer into the issue (see
    **Folding**, each answer sourced `recommended`), then go to the re-check.
+   Here and in cases 2 and 3, "every answer" means every answer settled in
+   this round only: an answer an earlier round folded is in the body already
+   and is never passed again.
 2. **Some block is `weak` and the run is attended** (no `unattended` argument):
    ask the user each `weak` question, giving its recommendation and reason, and
    wait for the answers. Apply the `strong` answers without asking. If no
@@ -408,9 +411,9 @@ whichever round the re-check below started.
    1. Add the label, which creates it when the repo lacks it and is a no-op when
       the issue already has it:
       `gh api 'repos/{owner}/{repo}/issues/<N>/labels' -f 'labels[]=needs-answer' --silent`
-   2. Fold every answer there is, passing the open questions as `guess: `
-      lines beside them so the body lists them under **Open questions**. With no answer to fold, skip this
-      step and leave the body as it is.
+   2. Fold every answer, passing the open questions as `guess: ` lines
+      beside them so the body lists them under **Open questions**. With no
+      answer to fold, skip this step and leave the body as it is.
    3. Post the question comment and keep the URL it prints. It lists only the
       open questions, each with its recommendation and reason; a settled one
       is in the body already. Its first line is the marker Stage 1's sorted
