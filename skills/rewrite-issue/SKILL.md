@@ -90,7 +90,9 @@ cannot reasonably land in one pull request.
 
 ## 3a. If it's a single task — rewrite in place
 
-- Rewrite the body to state the primary objective clearly and briefly.
+- Rewrite the body to state the primary objective clearly and briefly. Write
+  any `@` mention it carries from the issue or its comments in backticks, here
+  and in every sub-issue body (3b), so the rewrite notifies no one again.
 - Give it a concise conventional title (`feat: ...`, `fix: ...`, `refactor: ...`).
 - Preserve the original first: post the original title and body as a comment,
   then update the issue. Never retype the original into a command: it is text
