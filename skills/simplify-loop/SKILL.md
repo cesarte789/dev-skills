@@ -93,15 +93,11 @@ Run these stages in order. Capture the issue and PR numbers as you go.
      cannot be read stop the loop the same way.
 
 3. **Resolve.** Run the **resolve-issue** skill on that issue number, followed
-   by `unattended`. It vets
-   the issue, implements it as a PR, polishes it and merges it — or closes it
-   with a verdict, or leaves it open with its questions posted. Everything about building, polishing and merging lives
+   by `unattended`. Everything about building, polishing and merging lives
    there; react only to the outcome its report opens with:
    - **`merged`** or **`rejected`** — continue to stage 4.
    - **Anything else — stop the loop** and report what it left open; never
-     pile more autonomous merges on top of it. (`split` means a sharp proposal
-     came out vague. On `needs-answer`, report the question comment's URL: the
-     proposal needs a person's answer before it can ship.)
+     pile more autonomous merges on top of it.
 
 4. **Loop.** Increment the resolved-count. If it is below `<max-iterations>`, go
    back to stage 1 and analyze the freshly-merged tree for the next
@@ -113,10 +109,10 @@ Summarize the whole run: each iteration's issue and outcome with URLs — merged
 PR, or closed with a verdict (plus any comment-only PR it merged) — how many
 simplifications landed and how many proposals were rejected, the stage whose
 rule ended the loop and why, and anything left open (a removal proposal, a PR
-that stalled in polish, a blocked merge, sub-issues from a split, a proposal waiting on an answer with
-its question comment's URL). After the per-iteration lines, list every guard PR
-`compound` opened during the run with its state: merged, or left open and why
-(or say none did), then each **Plugin
-suggestions** entry `resolve-issue` reported, verbatim: in a consuming
-repo these are the only way a flaw in these skills reaches a human. End on
+that stalled in polish, a blocked merge, sub-issues from a split, a proposal
+waiting on an answer with its question comment's URL). After the per-iteration
+lines, list every guard PR `compound` opened during the run with its state:
+merged, or left open and why (or say none did), then each **Plugin
+suggestions** entry `resolve-issue` reported, verbatim: in a consuming repo
+these are the only way a flaw in these skills reaches a human. End on
 `<default>`, synced to the last merge, unless stage 1 stopped the loop.
