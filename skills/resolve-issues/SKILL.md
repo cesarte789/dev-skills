@@ -543,9 +543,7 @@ React only to the outcome `resolve-issue`'s report opens with:
 - **`split`** — blocks only that issue, not the backlog: report the sub-issues
   and **continue**. They belong to the next sweep, not this one — the snapshot
   was taken before they existed.
-- **`needs-answer`** — blocks only that issue: report the question comment's
-  URL (or, as stage 5 says, the issue's URL when none came back) and
-  **continue**.
+- **`needs-answer`** — blocks only that issue: **continue**.
 - **`stopped`** — **stop the sweep** and report what it left open; never pile
   more unattended merges on top of it, and never force a blocked merge.
 
