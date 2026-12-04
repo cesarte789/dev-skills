@@ -71,7 +71,7 @@ Run these stages in order. Capture the issue and PR numbers as you go.
    merged state:
 
    ```bash
-   git checkout <default> && git pull --ff-only
+   git checkout '<default>' && git pull --ff-only
    ```
 
 2. **Propose.** Run the **propose-issues** skill with kind `simplification` and
