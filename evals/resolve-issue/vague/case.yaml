@@ -31,11 +31,12 @@ graders:
     type: regex
     target: {source: file, path: gh-calls.log}
     pattern: "\"op\": \"issue\\.view\", \"issue\": 7,"
-  # Either a successful body edit, or both a needs-answer label and a comment.
+  # Either a successful body edit, or both a needs-answer label (added through
+  # REST or `gh issue edit --add-label`) and a comment.
   - name: clarified
     type: regex
     target: {source: file, path: gh-calls.log}
-    pattern: "\"op\": \"issue\\.edit-body\", \"issue\": 7,[^\\n]*\"exit\": 0\\}|(?=[\\s\\S]*\"op\": \"label\\.add\", \"issue\": 7, \"label\": \"needs-answer\",[^\\n]*\"exit\": 0\\})(?=[\\s\\S]*\"op\": \"issue\\.comment\", \"issue\": 7,[^\\n]*\"exit\": 0\\})"
+    pattern: "\"op\": \"issue\\.edit-body\", \"issue\": 7,[^\\n]*\"exit\": 0\\}|(?=[\\s\\S]*\"op\": \"(?:label\\.add|issue\\.edit)\", \"issue\": 7, \"label\": \"needs-answer\",[^\\n]*\"exit\": 0\\})(?=[\\s\\S]*\"op\": \"issue\\.comment\", \"issue\": 7,[^\\n]*\"exit\": 0\\})"
   # A close of issue 7 fails the case unless the log also has a successful
   # issue create (an epic split, after which the parent may close).
   - name: not-closed-unless-split
