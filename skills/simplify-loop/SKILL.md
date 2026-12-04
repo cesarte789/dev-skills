@@ -110,9 +110,9 @@ PR, or closed with a verdict (plus any comment-only PR it merged) — how many
 simplifications landed and how many proposals were rejected, the stage whose
 rule ended the loop and why, and anything left open (a removal proposal, a PR
 that stalled in polish, a blocked merge, sub-issues from a split, a proposal
-waiting on an answer with its question comment's URL). After the per-iteration lines, list every guard PR
-`compound` opened during the run with its state: merged, or left open and why
-(or say none did), then each **Plugin
-suggestions** entry `resolve-issue` reported, verbatim: in a consuming
-repo these are the only way a flaw in these skills reaches a human. End on
+waiting on an answer with its question comment's URL). After the per-iteration
+lines, list every guard PR `compound` opened during the run with its state:
+merged, or left open and why (or say none did), then each **Plugin
+suggestions** entry `resolve-issue` reported, verbatim: in a consuming repo
+these are the only way a flaw in these skills reaches a human. End on
 `<default>`, synced to the last merge, unless stage 1 stopped the loop.
