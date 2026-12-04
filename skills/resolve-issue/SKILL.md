@@ -610,9 +610,10 @@ In stop-before-merge mode (see Arguments), skip this stage and end `ready`.
 
 `polish-pr` merged the PR in Stage 3, only after a clean polish: its done
 condition is the CI gate, so the PR was marked ready and CI was green on the
-head it merged. It ends on `<default>` synced to the merge, unless a
-`default branch not synced: …` line follows `merged` (Stage 3); the cleanup
-below then syncs `<default>`.
+head it merged. It ends on `<default>` synced to the merge. When a
+`default branch not synced: …` line follows `merged` (Stage 3), sync it here
+(`git checkout <default> && git pull --ff-only`); if that fails too, the
+outcome is `stopped`, naming the failure, and nothing below runs.
 
 The PR body closes the issue on merge — confirm the issue actually went to
 closed. If it is still open, the outcome is `stopped`; the compound step below
