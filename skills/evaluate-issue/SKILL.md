@@ -108,19 +108,17 @@ the **repo conventions**, and be read by whoever touches that area next.
 For a solo owner or a small team the scarce resource is rarely time — it is how
 much system the people (and the agents working for them) can keep coherent.
 
-This skill only recommends. It posts its verdict and stops: the issue keeps its
-state, its labels and its title, and a human decides.
+This skill only recommends: step 4 says what it leaves to whoever acts on the
+verdict.
 
 ## Which one to use
 
 - **This skill** — should we build it at all? Ends in a recommendation.
-- **`resolve-issue`** — its Stage 1 vets whether an issue is *valid* (real,
-  correct premise, not a duplicate, in scope, actionable) and then builds and
-  merges it. Validity is not worth: a perfectly valid feature can still be one
-  the project is better off without, which is why its Stage 1c runs this skill
-  on anything that would grow the system and acts on the verdict — building the
-  narrowed scope, or closing a decline. Run this skill on its own when you want
-  the judgement without the run that follows it.
+- **`resolve-issue`** — checks that an issue is *valid* and then builds and
+  merges it. Validity is not worth, so it runs this skill first when the issue
+  would grow the system; its Stage 1c says when, and how it acts on the
+  verdict. Run this skill on its own when you want the judgement without the
+  run that follows it.
 - **`rewrite-issue`** — the intent is right but the wording is vague. Sharpening
   is not judging.
 
