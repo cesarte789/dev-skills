@@ -181,7 +181,7 @@ head it reviewed once CI is green on its latest push.
 
 - **`merged`**: it ends on `<default>` synced to the merge. When a
   `default branch not synced: …` line follows, report that line and sync it
-  here (`git checkout <default> && git pull --ff-only`); if that fails too,
+  here (`git checkout '<default>' && git pull --ff-only`); if that fails too,
   report the failure and end the run there. (A stand-in for its **merge** may
   delete no branch, which step 0's per-run branch name leaves harmless.)
 - **Any other ending** (`clean, not marked ready: …` and

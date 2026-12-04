@@ -612,7 +612,7 @@ In stop-before-merge mode (see Arguments), skip this stage and end `ready`.
 condition is the CI gate, so the PR was marked ready and CI was green on the
 head it merged. It ends on `<default>` synced to the merge. When a
 `default branch not synced: …` line follows `merged` (Stage 3), sync it here
-(`git checkout <default> && git pull --ff-only`); if that fails too, the
+(`git checkout '<default>' && git pull --ff-only`); if that fails too, the
 outcome is `stopped`, naming the failure, and nothing below runs.
 
 The PR body closes the issue on merge — confirm the issue actually went to
