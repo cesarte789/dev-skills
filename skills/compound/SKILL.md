@@ -145,7 +145,7 @@ PRs hit them; one that recurs outranks one seen once.
 Work on a fresh branch from here on:
 
 ```bash
-git fetch origin --quiet && git checkout -b chore/compound-<source> refs/remotes/origin/<default>
+git fetch origin --quiet && git checkout -b chore/compound-<source> 'refs/remotes/origin/<default>'
 ```
 
 `<source>` is `pr-<N>-<UTC yyyyMMddHHmmss>`, or `recent-<UTC yyyyMMddHHmmss>`

@@ -100,7 +100,7 @@ Then make sure local `<default>` is current, so every issue is vetted — and
 every fix branches off — the landed state:
 
 ```bash
-git checkout <default> && git pull --ff-only
+git checkout '<default>' && git pull --ff-only
 ```
 
 ## 2. Collect the backlog
@@ -267,7 +267,7 @@ its slot until then; Counting says which outcomes free it.
    > directory `git rev-parse --show-toplevel` prints when you start. Work only
    > there. Open files only by absolute paths under it, and give that path to
    > any subagent you spawn as the directory it must work in. First run
-   > `git fetch origin --quiet && git checkout --detach refs/remotes/origin/<default>`;
+   > `git fetch origin --quiet && git checkout --detach 'refs/remotes/origin/<default>'`;
    > if that fails, answer `outcome: stopped`. Other git commands share this
    > repository, so retry a git command that fails on a lock
    > (`cannot lock ref`, `could not lock config file`, `Unable to create` a
@@ -360,7 +360,7 @@ Otherwise the issue is `stopped`, and the queue acts on nothing about that PR.
 step that needs it:
 
 ```bash
-git checkout <default> && git pull --ff-only && git fetch --prune
+git checkout '<default>' && git pull --ff-only && git fetch --prune
 ```
 
 To close a PR below, comment first, then close it without a body:
@@ -376,7 +376,7 @@ For a Stage 6 PR, skip steps 1, 3 and 4. The lane's `stage6: yes` is its own
 claim, so before step 2 confirm it yourself. The issue must be closed
 (`gh issue view <N> --json state --jq .state` prints `CLOSED`). The PR's
 change must touch comments only: read
-`git diff $(git merge-base <lane sha> refs/remotes/origin/<default>) <lane sha>`. Anything
+`git diff $(git merge-base <lane sha> 'refs/remotes/origin/<default>') <lane sha>`. Anything
 else is `stopped`.
 
 1. **Still open?** Confirm the issue is still open (stage 8 step 1). If it is
@@ -386,7 +386,7 @@ else is `stopped`.
    stale local branch would make the later `polish-pr` checkout fail:
 
    ```bash
-   git fetch origin --quiet && git checkout -B '<branch>' <lane sha> && git rebase refs/remotes/origin/<default>
+   git fetch origin --quiet && git checkout -B '<branch>' <lane sha> && git rebase 'refs/remotes/origin/<default>'
    git rev-parse --abbrev-ref HEAD
    git rev-parse HEAD
    ```
@@ -412,7 +412,7 @@ else is `stopped`.
 3. **Re-vet, narrowly.** Check only whether the updated `<default>` already
    satisfies the issue, not the whole of `resolve-issue`'s Stage 1. Judge what
    landed on `<default>` since the lane branched:
-   `git log -p $(git merge-base <lane sha> refs/remotes/origin/<default>)..refs/remotes/origin/<default>`,
+   `git log -p $(git merge-base <lane sha> 'refs/remotes/origin/<default>')'..refs/remotes/origin/<default>'`,
    and `git show 'refs/remotes/origin/<default>:<path>'` for any file it touches, writing
    each `'` in the path as `'\''`. Never read
    the checkout: step 2 left it on the rebased PR branch, which already holds

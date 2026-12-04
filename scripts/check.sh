@@ -208,7 +208,9 @@ sys.exit(1 if failed else 0)
 PY
 
 # Run-time text in a command template is single-quoted or in a quoted heredoc,
-# never in double quotes (.claude/CLAUDE.md, Writing skills).
+# never in double quotes (.claude/CLAUDE.md, Writing skills). <default>, the
+# branch name the remote reports, is also never left bare: unquoted, the shell
+# would run any $(...) or backticks a hostile remote put in it.
 python3 - <<'PY'
 import glob
 import re
@@ -224,7 +226,9 @@ COMMAND = re.compile(r"(?:^|[\s(])(?:git|gh)\s+[a-z]")
 PLACEHOLDER = re.compile(r"<[A-Za-z][^<>]*>")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|(\\?[A-Za-z0-9_]+))")
 FENCE = re.compile(r"[ \t]*(```+|~~~+)[ \t]*([\w-]*)")
+QUOTE = re.compile(r"[ \t]*(?:>[ \t]?)+")  # a blockquote's markers, so a fence inside one is still a fence
 SHELL = {"bash", "sh", "shell", "zsh"}
+BARE = "<default>"
 
 
 def scan(text):
@@ -268,6 +272,9 @@ def scan(text):
             word = m.group(3)
             pending.append(((m.group(1) or m.group(2) or word).lstrip("\\"), word is None or word.startswith("\\")))
             i = m.end()
+        elif text.startswith(BARE, i):
+            yield i, BARE, "an unquoted argument"
+            i += len(BARE)
         else:
             i += 1
 
@@ -280,14 +287,15 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
     found = []
     prose = list(lines)
     k = 0
+    bare = [QUOTE.sub("", line, count=1) if QUOTE.match(line) else line for line in lines]
     while k < len(lines):
-        fence = FENCE.match(lines[k])
+        fence = FENCE.match(bare[k])
         if fence:
             mark = fence.group(1)
             end = next((j for j in range(k + 1, len(lines))
-                        if lines[j].strip().startswith(mark) and set(lines[j].strip()) == {mark[0]}), len(lines))
+                        if bare[j].strip().startswith(mark) and set(bare[j].strip()) == {mark[0]}), len(lines))
             if fence.group(2) in SHELL:
-                text = "\n".join(lines[k + 1:end])
+                text = "\n".join(bare[k + 1:end])
                 found += [(k + 2 + text.count("\n", 0, off), p, w) for off, p, w in scan(text)]
             prose[k:end + 1] = [""] * (min(end, len(lines) - 1) + 1 - k)
             k = end + 1
@@ -304,7 +312,7 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
               "or pass it on stdin from a quoted heredoc", file=sys.stderr)
         failed = True
 if not failed:
-    print(f"no run-time text in double quotes or unquoted heredocs in {checked} skills")
+    print(f"no run-time text in double quotes or unquoted heredocs, and no bare {BARE}, in {checked} skills")
 sys.exit(1 if failed else 0)
 PY
 

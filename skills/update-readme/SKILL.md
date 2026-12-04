@@ -107,7 +107,7 @@ Otherwise branch off `<default>` under a name no earlier run used (a run left
 open keeps its branch):
 
 ```bash
-git checkout -b "docs/refresh-readme-$(date -u +%Y%m%d%H%M%S)" refs/remotes/origin/<default>
+git checkout -b "docs/refresh-readme-$(date -u +%Y%m%d%H%M%S)" 'refs/remotes/origin/<default>'
 ```
 
 ## 1. Read the current docs

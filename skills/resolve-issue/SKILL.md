@@ -152,7 +152,7 @@ through classic branch protection or a ruleset. Both calls need only read
 access:
 
 ```bash
-gh api repos/{owner}/{repo}/branches/<default> \
+gh api 'repos/{owner}/{repo}/branches/<default>' \
   --jq '(.protection.required_status_checks // {}) | (.contexts // []) + [(.checks // [])[].context] | length'
 gh api 'repos/{owner}/{repo}/rules/branches/<default>?per_page=100' \
   --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[]] | length'
@@ -630,7 +630,7 @@ be clean on `<default>`. `compound` ends there when every guard PR it opened
 merged, so anything else is a guard PR branch it stopped on or its leftover
 work (a half-proven guard, a reversed fix). Discard that
 (`git reset --hard && git clean -fd`, then
-`git checkout <default> && git pull --ff-only`), say in the report what was
+`git checkout '<default>' && git pull --ff-only`), say in the report what was
 discarded, and end on `<default>` synced to the last merge, a guard PR's
 included.
 
@@ -723,7 +723,7 @@ comment the one that is the real decision point and leave the others alone.
 **Land it** as a comment-only PR — no change escapes a PR:
 
 ```bash
-git fetch origin --quiet && git checkout -b docs/<short-slug> refs/remotes/origin/<default>
+git fetch origin --quiet && git checkout -b docs/<short-slug> 'refs/remotes/origin/<default>'
 # add the comment(s)
 git status --short   # verify: only the files you meant to annotate
 git diff             # verify: comments only
@@ -739,7 +739,7 @@ Follows #<N>
 BODY
 # wait for CI as polish-pr's done condition does (below); green=1 only if it ended green
 [ "$green" = 1 ] && gh pr merge --squash --delete-branch --match-head-commit <sha from rev-parse>
-git checkout <default> && git pull --ff-only && git fetch --prune
+git checkout '<default>' && git pull --ff-only && git fetch --prune
 ```
 
 Wait exactly as `polish-pr`'s done condition does — its re-check while the
