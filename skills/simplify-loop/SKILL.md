@@ -5,11 +5,10 @@ description: >-
   involvement: propose a simplification issue, ship it as a tested PR, polish it
   to merge-ready, merge it, then re-analyze the now-simpler code and repeat. Use
   for an autonomous cleanup run. Optionally pass a max number of iterations and/or
-  an area (e.g. "5 src/ui"). Chains propose-issues -> resolve-issue (vet -> PR
-  -> polish -> merge, close with a verdict, or stop on questions only a person
-  can answer), in a loop. NOTE: merges to the
-  default branch, compound's guard PRs included, and closes issues without
-  human vetting of each idea or PR — use only where that is acceptable.
+  an area (e.g. "5 src/ui"). Chains propose-issues -> resolve-issue, in a loop.
+  NOTE: merges to the default branch, compound's guard PRs included, and closes
+  issues without human vetting of each idea or PR — use only where that is
+  acceptable.
 ---
 
 # Simplify loop

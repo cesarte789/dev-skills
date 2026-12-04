@@ -2,10 +2,8 @@
 name: resolve-issues
 description: >-
   Work through the repository's open-issue backlog: list the issues that are open
-  right now and hand them to the resolve-issue skill (vet -> PR -> polish ->
-  merge, close with a verdict, or leave open with its questions posted and a
-  needs-answer label), oldest first, until every one is resolved or a cap is
-  reached. Where the session allows nested subagents, issues that
+  right now and hand them to the resolve-issue skill, oldest first, until every
+  one is resolved or a cap is reached. Where the session allows nested subagents, issues that
   touch unrelated code run in parallel lanes and every PR merges through one
   serial queue; elsewhere they run one at a time. Use when you want the
   existing backlog cleared autonomously rather than resolving a single issue by
