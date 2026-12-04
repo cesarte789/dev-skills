@@ -79,7 +79,7 @@ before the step that needs it and report
 - **default branch** — `git ls-remote --symref origin HEAD` names it in its
   `ref: refs/heads/<default>` line
 - **local diff** — `git fetch origin '<default>'`, then
-  `git diff 'origin/<default>'...HEAD` plus `git diff HEAD`, plus untracked
+  `git diff 'refs/remotes/origin/<default>'...HEAD` plus `git diff HEAD`, plus untracked
   files read in full (`git ls-files --others --exclude-standard` —
   `git diff HEAD` misses them)
 - **review tree** — the directory reviewers run in and verify against, and
