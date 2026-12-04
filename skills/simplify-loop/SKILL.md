@@ -106,19 +106,15 @@ Run these stages in order. Capture the issue and PR numbers as you go.
 
 4. **Loop.** Increment the resolved-count. If it is below `<max-iterations>`, go
    back to stage 1 and analyze the freshly-merged tree for the next
-   simplification.
+   simplification. Otherwise the cap is reached: **stop the loop**.
 
 ## Report
 
 Summarize the whole run: each iteration's issue and outcome with URLs — merged
 PR, or closed with a verdict (plus any comment-only PR it merged) — how many
 simplifications landed and how many proposals were rejected, the stage whose
-rule ended the loop (e.g. stage 1: unpushed commits on local `<default>`;
-stage 2: `propose-issues` filed nothing, or filed a
-removal proposal; stage 3:
-`resolve-issue` ended neither `merged` nor `rejected`; stage 4: cap reached),
-and anything left open (a removal proposal, a PR that stalled in polish, a
-blocked merge, sub-issues from a split, a proposal waiting on an answer with
+rule ended the loop and why, and anything left open (a removal proposal, a PR
+that stalled in polish, a blocked merge, sub-issues from a split, a proposal waiting on an answer with
 its question comment's URL). After the per-iteration lines, list every guard PR
 `compound` opened during the run with its state: merged, or left open and why
 (or say none did), then each **Plugin

@@ -583,11 +583,8 @@ Summarize the whole sweep:
   waiting.
 - The totals: how many changes landed, how many issues were rejected, how many
   were skipped.
-- The stage and mode whose rule ended the sweep, e.g. stage 1: dirty tree or unpushed commits,
-  with what stage 1 says that report holds; stage 2: backlog clear;
-  stage 6, lane mode: no issue left that can go; stage 7, lane mode:
-  `stopped`; stage 8, sequential mode: cap reached, list exhausted or
-  `stopped`.
+- The stage and mode whose rule ended the sweep, and why. When stage 1 ended
+  it, the report holds what stage 1 says.
 - Everything left open or never attempted, including lane worktrees kept by
   Cleanup, so the user knows exactly what a rerun would pick up.
 
