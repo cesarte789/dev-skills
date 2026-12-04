@@ -122,7 +122,7 @@ only `resolve-issues` passes it, for a run inside one of its lanes, e.g.
 candidate issues. Use only the ones made of digits alone, at most 10 digits
 each, and drop any other token. In this mode the run never merges, because
 `resolve-issues` merges every lane's PR through its own serial queue. Stages 0,
-1, 4 and 6 each say what changes, and every other stage runs as written,
+1, 3, 4 and 6 each say what changes, and every other stage runs as written,
 including Stage 1b, Stage 1c and Stage 5's close. The run never checks out
 `<default>`, which another worktree may hold. A run that ends `ready` ends with
 the checkout detached (`git checkout --detach`), so the queue can check out the
@@ -610,7 +610,9 @@ In stop-before-merge mode (see Arguments), skip this stage and end `ready`.
 
 `polish-pr` merged the PR in Stage 3, only after a clean polish: its done
 condition is the CI gate, so the PR was marked ready and CI was green on the
-head it merged. It ends on `<default>` synced to the merge.
+head it merged. It ends on `<default>` synced to the merge, unless a
+`default branch not synced: …` line follows `merged` (Stage 3); the cleanup
+below then syncs `<default>`.
 
 The PR body closes the issue on merge — confirm the issue actually went to
 closed. If it is still open, the outcome is `stopped`; the compound step below
