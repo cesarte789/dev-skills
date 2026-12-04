@@ -228,8 +228,8 @@ push.
 
   (A stand-in for this command may delete no branch, which step 2's per-run
   branch name leaves harmless.)
-- **Any other stop** (its iteration cap, a steering abort, a review failure,
-  `clean, not marked ready: …`), or a merge GitHub refuses (the head moved, a
+- **Any ending other than clean** (`clean, not marked ready: …` is not
+  clean), or a merge GitHub refuses (the head moved, a
   failing required check, a conflict, branch protection needing a human):
   **do not merge** and never force it. Leave the PR open, stay on the PR branch
   polish left checked out, and report why, quoting polish-pr's outcome line or

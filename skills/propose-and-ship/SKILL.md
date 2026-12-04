@@ -51,8 +51,7 @@ Run the **generate-pr-from-issue** skill on the issue from Stage 1.
 ## Stage 3 — Polish to merge-ready
 
 Run the **polish-pr** skill on the PR from Stage 2 (review → fix → verify loop
-until clean, or until it stops without a clean result, e.g. its cap, a
-steering abort, or a review failure).
+until clean, or until it ends any other way).
 
 ## Report
 
