@@ -357,9 +357,3 @@ skill names — `polish-pr stopped: …`, `clean, not marked ready: …`, or
 `approval comment not posted: …` — verbatim. On any stop short of clean, say
 whether the PR is still a draft (and whether its CI was read) or ready with CI
 failing, pending, or never run on its head.
-
-## Tip
-
-For long unattended runs you can wrap this with the built-in `/loop` (e.g. on
-claude.ai/code from your phone), but the loop logic above is self-contained — a
-single invocation already iterates to completion.

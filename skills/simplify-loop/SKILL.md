@@ -121,9 +121,3 @@ its question comment's URL). After the per-iteration lines, list every guard PR
 suggestions** entry `resolve-issue` reported, verbatim: in a consuming
 repo these are the only way a flaw in these skills reaches a human. End on
 `<default>`, synced to the last merge, unless stage 1 stopped the loop.
-
-## Tip
-
-For a hands-off long run you can wrap a single invocation with the built-in
-`/loop`, but the loop above is self-contained — one invocation already iterates
-until one of stages 1–4 ends it.
