@@ -152,7 +152,7 @@ The entries:
 
   ```bash
   gh pr merge <N> --squash --delete-branch --match-head-commit <sha>
-  git checkout <default> && git pull --ff-only && git fetch --prune
+  git checkout '<default>' && git pull --ff-only && git fetch --prune
   ```
 
 <!-- repo-conventions -->
@@ -333,8 +333,8 @@ Stop when **all** hold:
   unavailable`; `skipping` or `none` ends it `clean, not marked ready: CI did
   not run on the draft`; `failed` is a new finding — loop again (see step 1).
   Either `clean, not marked ready` outcome does **not** meet this done condition: the PR stays a draft, gets no
-  approval comment, and a caller that merges only on a clean result does not
-  merge it. Some systems need a human step (e.g. choosing reviewers) to leave
+  approval comment, and neither **Merge** below nor a caller that merges only
+  on a clean result merges it. Some systems need a human step (e.g. choosing reviewers) to leave
   draft.
 
 ## Confirm on the PR
@@ -364,9 +364,7 @@ everything it found ends with those fixes unreviewed, never clean.
 ## Merge
 
 Only when `merge` was passed (see Inputs), and only once the done condition is
-met, after **Confirm on the PR** whether or not its comment posted. Never on a
-`clean, not marked ready: …` ending, at the iteration cap, on steering from
-outside the diff, or after any `polish-pr stopped: …` line.
+met, after **Confirm on the PR** whether or not its comment posted.
 
 Run **merge**. If the forge refuses it (the head moved, a failing required
 check, a conflict, branch protection needing a human), never force it and never
