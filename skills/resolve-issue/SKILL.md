@@ -175,7 +175,8 @@ report.
 A count above 0 shows that checks are required, not that the merging account
 cannot bypass them (an admin when protection does not enforce admins, a
 ruleset bypass actor). Only admin-only endpoints say that, so this stage does not
-ask: in both modes, Stages 4 and 6 merge only on green CI and never bypass.
+ask: in both modes, `polish-pr`'s merge in Stage 3 and Stage 6's merge happen
+only on green CI and never bypass.
 
 ## Stage 1 — Vet the issue
 
@@ -593,7 +594,8 @@ Arguments). With `merge`, `polish-pr` merges the PR itself once its done
 condition is met, pinned to the head it reviewed, and never forces a merge
 GitHub refuses.
 
-- `merged` (with `merge`): continue to Stage 4.
+- `merged` (with `merge`): continue to Stage 4, reporting any
+  `default branch not synced: …` line that follows it.
 - Clean (in stop-before-merge mode, polish-pr met its done condition): record
   the commit it reviewed and pushed — `git rev-parse HEAD` on the PR branch it
   left checked out, not the PR's current head on GitHub, which a later push may

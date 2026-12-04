@@ -179,9 +179,10 @@ no human will read the PR before it merges. It then reviews in its thorough
 mode, marks the draft ready once its review is clean, and merges exactly the
 head it reviewed once CI is green on its latest push.
 
-- **`merged`**: it ends on `<default>` synced to the merge. (A stand-in for its
-  **merge** may delete no branch, which step 0's per-run branch name leaves
-  harmless.)
+- **`merged`**: it ends on `<default>` synced to the merge, unless a
+  `default branch not synced: …` line follows; report that line. (A stand-in
+  for its **merge** may delete no branch, which step 0's per-run branch name
+  leaves harmless.)
 - **Any other ending** (`clean, not marked ready: …` and
   `polish-pr stopped: merge refused: …` included): the PR stays open; never
   merge or force it here. Stay on the PR branch polish left checked out, and

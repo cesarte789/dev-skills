@@ -440,11 +440,11 @@ else is `stopped`.
    gh pr merge <PR> --squash --delete-branch --match-head-commit <sha>
    ```
 
-   Confirm the issue went to closed. Then run `compound` as that Stage 4
-   says, passing the findings the lane reported and any from the step 4
-   re-polish. Then clean up after it as that Stage 4 does: discard what it
-   left, report what was discarded, and return to `<default>` again before the
-   next PR.
+   Confirm the issue went to closed. Then run `compound` as `resolve-issue`'s
+   Stage 4 says, passing the findings the lane reported and any from the step 4
+   re-polish. Then clean up after it as that same Stage 4 does: discard what
+   it left, report what was discarded, and return to `<default>` again before
+   the next PR.
 
    A Stage 6 PR instead waits for green CI on its head, as `resolve-issue`'s
    Stage 6 waits, counted from step 2's push, or from now when nothing was

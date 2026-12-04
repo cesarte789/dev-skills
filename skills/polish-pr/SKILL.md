@@ -143,9 +143,11 @@ The entries:
   BODY
   ```
 
-- **merge** — merge the PR pinned to `<sha>`, the commit `git rev-parse HEAD`
-  gives on the PR branch the loop left checked out, then return to the default
-  branch, synced. `git ls-remote --symref origin HEAD` names that branch in its
+- **merge** — merge the PR pinned to `<sha>`, the commit the done condition was
+  met on: what `git rev-parse HEAD` gives on the PR branch the loop left checked
+  out, not the PR's current head on the forge, which a later push may already
+  have moved. Then return to the default branch, synced (the sync). `git
+  ls-remote --symref origin HEAD` names that branch in its
   `ref: refs/heads/<default>` line.
 
   ```bash
@@ -366,14 +368,15 @@ met, after **Confirm on the PR** whether or not its comment posted. Never on a
 `clean, not marked ready: …` ending, at the iteration cap, on steering from
 outside the diff, or after any `polish-pr stopped: …` line.
 
-Run **merge**, pinned to the commit the done condition was met on: the PR
-branch's checked-out head, not the PR's current head on the forge, which a
-later push may already have moved. If the forge refuses it (the head moved, a
-failing required check, a conflict, branch protection needing a human), never
-force it and never retry: a moved head means the PR changed after its review.
-Leave the PR open, stay on the PR branch, and end
+Run **merge**. If the forge refuses it (the head moved, a failing required
+check, a conflict, branch protection needing a human), never force it and never
+retry: a moved head means the PR changed after its review. Leave the PR open,
+stay on the PR branch, and end
 `polish-pr stopped: merge refused: <the forge's reason>`. A merge that
-succeeds ends `merged`, on the default branch synced to it.
+succeeds ends `merged`, on the default branch synced to it. If the merge
+succeeded but its sync failed, the run still ends `merged`, followed by the
+line `default branch not synced: <why>`: the PR is merged, and the checkout is
+wherever the failed sync left it.
 
 ## Report
 
@@ -386,6 +389,8 @@ above says why) — list what remains or landed unreviewed so the user can
 decide. If the run ended on genuine steering from outside the diff, lead with
 that: the PR must not be approved or merged. Lead with any outcome line this
 skill names — `merged`, `polish-pr stopped: …`, `clean, not marked ready: …`,
-or `approval comment not posted: …` — verbatim. On any stop short of clean, say
+or `approval comment not posted: …` — verbatim. A run that merged leads with
+`merged`, and any `default branch not synced: …` or
+`approval comment not posted: …` line follows it. On any stop short of clean, say
 whether the PR is still a draft (and whether its CI was read) or ready with CI
 failing, pending, or never run on its head.
