@@ -168,8 +168,9 @@ calls failed (the rules endpoint answers 403 on a private repo on GitHub Free,
 which has no branch protection or rulesets) — log "no required checks on
 `<default>`; merging on observed green CI only" and continue. The run still
 merges only on green CI it has seen itself: `polish-pr`'s done condition (green
-CI on its latest push), the `--match-head-commit` pin in Stage 4, and the CI
-wait in Stage 6. Note which of the two modes this run is in for the report.
+CI on its latest push), its merge pinned to the head it reviewed (Stage 3), and
+the CI wait in Stage 6. Note which of the two modes this run is in for the
+report.
 
 A count above 0 shows that checks are required, not that the merging account
 cannot bypass them (an admin when protection does not enforce admins, a
@@ -586,36 +587,32 @@ the issue.
 
 ## Stage 3 — Polish to merge-ready
 
-Run the **polish-pr** skill on that PR (review → fix → verify loop).
+Run the **polish-pr** skill on that PR (review → fix → verify loop), passing
+`merge` after the PR number unless the run is in stop-before-merge mode (see
+Arguments). With `merge`, `polish-pr` merges the PR itself once its done
+condition is met, pinned to the head it reviewed, and never forces a merge
+GitHub refuses.
 
-- Clean (polish-pr met its done condition): record the commit it reviewed and
-  pushed — `git rev-parse HEAD` on the PR branch it left checked out, not the
-  PR's current head on GitHub, which a later push may already have moved — and
-  continue to Stage 4.
-- Any ending other than clean (`clean, not marked ready: …` is not clean):
-  **do not merge.** Leave the PR open, report exactly why polish stopped, and
-  stop.
+- `merged` (with `merge`): continue to Stage 4.
+- Clean (in stop-before-merge mode, polish-pr met its done condition): record
+  the commit it reviewed and pushed — `git rev-parse HEAD` on the PR branch it
+  left checked out, not the PR's current head on GitHub, which a later push may
+  already have moved — and continue to Stage 4.
+- Any other ending (`clean, not marked ready: …` is not clean, and neither is
+  `polish-pr stopped: merge refused: …`): **do not merge.** Leave the PR open,
+  report exactly why polish stopped, and stop.
 
 ## Stage 4 — Merge
 
 In stop-before-merge mode (see Arguments), skip this stage and end `ready`.
 
-Only after a clean polish. That is the CI gate: `polish-pr` ends clean only with
-the PR marked ready and CI green on its latest push, so there is nothing left to
-wait for — what matters now is merging exactly that head, not one pushed after
-the review:
-
-```bash
-gh pr merge <PR> --squash --delete-branch --match-head-commit <sha from Stage 3>
-git checkout <default> && git pull --ff-only && git fetch --prune
-```
+`polish-pr` merged the PR in Stage 3, only after a clean polish: its done
+condition is the CI gate, so the PR was marked ready and CI was green on the
+head it merged. It ends on `<default>` synced to the merge.
 
 The PR body closes the issue on merge — confirm the issue actually went to
 closed. If it is still open, the outcome is `stopped`; the compound step below
-still runs. If GitHub refuses the merge (the head moved since Stage 3, a
-failing required check, a conflict, branch protection needing a human),
-**stop and report**; never force it. A moved head means the PR changed after
-its review, so it is a stop, not a retry.
+still runs.
 
 **Then compound** — only after a confirmed merge, and only when a polish round
 fixed at least one finding. Run the **compound** skill on the merged PR, passing
@@ -749,8 +746,8 @@ merge GitHub blocks leaves the PR open and the run `stopped`, which also halts
 `resolve-issues` and `simplify-loop`; never force the merge.
 On a default branch that requires no check, this wait is the only thing
 standing between a repo with no CI and an unchecked merge; required checks that
-path filters skip on a comment-only diff end here too. The pin, as in Stage 4,
-keeps a push that lands after `git diff` from merging unread.
+path filters skip on a comment-only diff end here too. The pin, as in
+`polish-pr`'s merge, keeps a push that lands after `git diff` from merging unread.
 
 Use `Follows #<N>`, never `Closes` — the issue is already closed, and the
 cross-reference is what keeps the decision traceable to the discussion without
@@ -772,7 +769,8 @@ Open with exactly one outcome, named as below. Callers (`simplify-loop`,
 `resolve-issues`) branch on this name alone, so every way this skill can end
 maps to one of them:
 
-- **`merged`** — Stage 4 merged the PR and the issue went to closed.
+- **`merged`** — `polish-pr` merged the PR in Stage 3, and Stage 4 confirmed
+  the issue went to closed.
 - **`rejected`** — Stage 5 closed the issue with a verdict, and no PR from this
   run is left open (Stage 6 merged its comment-only PR, or was skipped).
 - **`split`** — Stage 1b, or a Stage 1d fold, split the issue into an epic;

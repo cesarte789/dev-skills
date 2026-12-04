@@ -212,28 +212,18 @@ the branch step 2 created.
 
 ## 4. Polish and merge
 
-Run the **polish-pr** skill on the guard PR, telling it that no human will read
-the PR before it merges, so it reviews in its thorough mode. It marks the draft
-ready once its review is clean and ends clean only with CI green on its latest
-push.
+Run the **polish-pr** skill on the guard PR, passing `merge` after the PR
+number: no human will read the PR before it merges. It then reviews in its
+thorough mode, marks the draft ready once its review is clean, and merges
+exactly the head it reviewed once CI is green on its latest push.
 
-- **Clean** (polish-pr met its done condition): record the commit it reviewed
-  and pushed — `git rev-parse HEAD` on the PR branch it left checked out, not
-  the PR's current head on GitHub — and merge exactly that head:
-
-  ```bash
-  gh pr merge <PR> --squash --delete-branch --match-head-commit <sha>
-  git checkout <default> && git pull --ff-only && git fetch --prune
-  ```
-
-  (A stand-in for this command may delete no branch, which step 2's per-run
-  branch name leaves harmless.)
-- **Any ending other than clean** (`clean, not marked ready: …` is not
-  clean), or a merge GitHub refuses (the head moved, a
-  failing required check, a conflict, branch protection needing a human):
-  **do not merge** and never force it. Leave the PR open, stay on the PR branch
-  polish left checked out, and report why, quoting polish-pr's outcome line or
-  GitHub's refusal.
+- **`merged`**: it ends on `<default>` synced to the merge. (A stand-in for its
+  **merge** may delete no branch, which step 2's per-run branch name leaves
+  harmless.)
+- **Any other ending** (`clean, not marked ready: …` and
+  `polish-pr stopped: merge refused: …` included): the PR stays open; never
+  merge or force it here. Stay on the PR branch polish left checked out, and
+  report why, quoting polish-pr's outcome line.
 
 ## 5. Compound again
 

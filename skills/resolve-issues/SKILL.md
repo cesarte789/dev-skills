@@ -429,9 +429,9 @@ else is `stopped`.
    left checked out, as in `resolve-issue`'s Stage 3. Any other result is
    `stopped`, which freezes the queue. If the rebase left the head unchanged,
    skip the re-polish and merge pinned to the lane's SHA.
-5. **Merge** exactly as `resolve-issue`'s Stage 4 does, pinned to the SHA from
-   step 4, then return to `<default>`. When step 4 skipped the re-polish, the
-   lane's word is the only evidence of a clean polish. So first confirm the PR
+5. **Merge** pinned to the SHA from step 4, then return to `<default>`. When
+   step 4 skipped the re-polish, the lane's word is the only evidence of a
+   clean polish. So first confirm the PR
    is not a draft (`gh pr view <PR> --json isDraft`) and wait for green CI on
    its head, as `resolve-issue`'s Stage 6 waits, counted from now. Anything else
    is `stopped`.
