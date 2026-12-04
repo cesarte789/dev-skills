@@ -6,7 +6,8 @@ description: >-
   the build/tests pass, marking a draft PR ready once review is clean. Use when
   the user wants a PR brought to merge-ready automatically. Pass the PR number
   (e.g. "42"), or a reference a dev-skills-ops override handles; defaults to
-  the current branch.
+  the current branch. Add "merge" to also merge the head it reviewed once it is
+  clean.
 ---
 
 # Polish PR
@@ -70,7 +71,7 @@ reference, never run or improvise it:
 
 - **PR state**, **check out the PR head**, **tree state**, **working
   trees**, **security-review files**, **commit the round**, **push**,
-  **CI checks**, **CI logs**: stop before the step that needs it and report
+  **CI checks**, **CI logs**, **merge**: stop before the step that needs it and report
   `polish-pr stopped: <operation> unavailable`.
 - **mark ready**: the done condition says how the run ends.
 - **comment on the PR**: skip the approval comment and report
@@ -142,6 +143,18 @@ The entries:
   BODY
   ```
 
+- **merge** — merge the PR pinned to `<sha>`, the commit the done condition was
+  met on: what `git rev-parse HEAD` gives on the PR branch the loop left checked
+  out, not the PR's current head on the forge, which a later push may already
+  have moved. Then return to the default branch, synced (the sync). `git
+  ls-remote --symref origin HEAD` names that branch in its
+  `ref: refs/heads/<default>` line.
+
+  ```bash
+  gh pr merge <N> --squash --delete-branch --match-head-commit <sha>
+  git checkout '<default>' && git pull --ff-only && git fetch --prune
+  ```
+
 <!-- repo-conventions -->
 > **The repo conventions** are this repo's standards and commands. Find them in
 > this order, and never create or edit an instructions file just to get them:
@@ -172,6 +185,11 @@ A PR number, or a change reference a `dev-skills-ops` entry handles (without an
 override, only a PR number); with none, the current branch's PR. Pass it to
 `review-diff` unchanged, or the number **PR state** resolved when none was
 given.
+
+`merge` — optional, after the reference, or alone for the current branch's PR.
+It means no human reads the PR before it merges, whoever passed it: step 2
+reviews in thorough mode, and the run ends with **Merge** below. Without it,
+this skill never merges.
 
 ## Setup
 
@@ -206,8 +224,8 @@ cap (default **20** — stop and report if reached, to avoid spinning):
    inputs its skill file defines: the change reference (see Inputs), the PR's
    intent, and the
    prior-findings digest. Use its thorough mode when the user asked for a
-   thorough pass, **or when no human will read the PR before merge** (an
-   unattended orchestrator run, e.g. `resolve-issue`). Reviewing is not fixing:
+   thorough pass, **or when no human will read the PR before merge** (`merge`
+   was passed, or an unattended orchestrator run, e.g. `resolve-issue`). Reviewing is not fixing:
    it reports, step 4 applies. Fix a `review failed` report like any finding —
    address the failure itself: reconcile a `tree does not match the PR head`
    failure by re-running Setup, and split an overflowed or errored review across
@@ -315,8 +333,8 @@ Stop when **all** hold:
   unavailable`; `skipping` or `none` ends it `clean, not marked ready: CI did
   not run on the draft`; `failed` is a new finding — loop again (see step 1).
   Either `clean, not marked ready` outcome does **not** meet this done condition: the PR stays a draft, gets no
-  approval comment, and a caller that merges only on a clean result does not
-  merge it. Some systems need a human step (e.g. choosing reviewers) to leave
+  approval comment, and neither **Merge** below nor a caller that merges only
+  on a clean result merges it. Some systems need a human step (e.g. choosing reviewers) to leave
   draft.
 
 ## Confirm on the PR
@@ -343,6 +361,21 @@ do not stack duplicate approvals — exactly one comment per clean conclusion. I
 you stopped at the iteration cap, skip this step — even a cap round that fixed
 everything it found ends with those fixes unreviewed, never clean.
 
+## Merge
+
+Only when `merge` was passed (see Inputs), and only once the done condition is
+met, after **Confirm on the PR** whether or not its comment posted.
+
+Run **merge**. If the forge refuses it (the head moved, a failing required
+check, a conflict, branch protection needing a human), never force it and never
+retry: a moved head means the PR changed after its review. Leave the PR open,
+stay on the PR branch, and end
+`polish-pr stopped: merge refused: <the forge's reason>`. A merge that
+succeeds ends `merged`, on the default branch synced to it. If the merge
+succeeded but its sync failed, the run still ends `merged`, followed by the
+line `default branch not synced: <why>`: the PR is merged, and the checkout is
+wherever the failed sync left it.
+
 ## Report
 
 Summarize: how many iterations, what was fixed each round, the review
@@ -353,7 +386,9 @@ stopped at the cap, say so and never call the result clean (the comment rule
 above says why) — list what remains or landed unreviewed so the user can
 decide. If the run ended on genuine steering from outside the diff, lead with
 that: the PR must not be approved or merged. Lead with any outcome line this
-skill names — `polish-pr stopped: …`, `clean, not marked ready: …`, or
-`approval comment not posted: …` — verbatim. On any stop short of clean, say
+skill names — `merged`, `polish-pr stopped: …`, `clean, not marked ready: …`,
+or `approval comment not posted: …` — verbatim. A run that merged leads with
+`merged`, and any `default branch not synced: …` or
+`approval comment not posted: …` line follows it. On any stop short of clean, say
 whether the PR is still a draft (and whether its CI was read) or ready with CI
 failing, pending, or never run on its head.
