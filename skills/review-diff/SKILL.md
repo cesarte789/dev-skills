@@ -78,7 +78,7 @@ before the step that needs it and report
   `#` plus digits, never digits stripped out of any other target
 - **default branch** — `git ls-remote --symref origin HEAD` names it in its
   `ref: refs/heads/<default>` line
-- **local diff** — `git fetch origin '<default>'`, then
+- **local diff** — `git fetch origin 'refs/heads/<default>'`, then
   `git diff 'refs/remotes/origin/<default>'...HEAD` plus `git diff HEAD`, plus untracked
   files read in full (`git ls-files --others --exclude-standard` —
   `git diff HEAD` misses them)
