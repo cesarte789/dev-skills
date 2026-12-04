@@ -229,6 +229,28 @@ FENCE = re.compile(r"[ \t]*(```+|~~~+)[ \t]*([\w-]*)")
 QUOTE = re.compile(r"[ \t]*(?:>[ \t]?)+")  # a blockquote's markers, so a fence inside one is still a fence
 SHELL = {"bash", "sh", "shell", "zsh"}
 BARE = "<default>"
+# A git command names the default branch in full (.claude/CLAUDE.md, Writing
+# skills): git resolves a short name, origin/<default> included, to a same-named
+# tag first, and a short fetch refspec fetches that tag instead of the branch.
+# Only git checkout and git switch take the bare name, since they look up the
+# branch first.
+FULL = ("refs/heads/", "refs/remotes/origin/")
+SEPARATOR = re.compile(r"&&|\|\||;|\||\$\(|`|(?<!\\)\n")
+GIT = re.compile(r"\s*\(?\s*git\s")
+SWITCH = re.compile(r"\s*\(?\s*git\s+(?:checkout|switch)\s+'?$")
+
+
+def short_refs(text):
+    """Yield the offset of each <default> a git command names by a short name."""
+    for m in re.finditer(re.escape(BARE), text):
+        start = max((s.end() for s in SEPARATOR.finditer(text, 0, m.start())), default=0)
+        segment = text[start:m.start()]
+        if not GIT.match(segment):
+            continue
+        before = segment[:-1] if segment.endswith("'") else segment
+        if before.endswith(FULL) or SWITCH.match(segment):
+            continue
+        yield m.start()
 
 
 def scan(text):
@@ -297,6 +319,7 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
             if fence.group(2) in SHELL:
                 text = "\n".join(bare[k + 1:end])
                 found += [(k + 2 + text.count("\n", 0, off), p, w) for off, p, w in scan(text)]
+                found += [(k + 2 + text.count("\n", 0, off), BARE, "a short ref") for off in short_refs(text)]
             prose[k:end + 1] = [""] * (min(end, len(lines) - 1) + 1 - k)
             k = end + 1
             continue
@@ -306,13 +329,18 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
         if "\n\n" not in span.group(1) and COMMAND.search(span.group(1)):
             line = text.count("\n", 0, span.start()) + 1
             found += [(line, p, w) for _, p, w in scan(" ".join(span.group(1).split()))]
+            found += [(line, BARE, "a short ref") for _ in short_refs(" ".join(span.group(1).split()))]
     found.sort()
     for line, placeholder, where in found:
-        print(f"error: {path}:{line}: run-time text {' '.join(placeholder.split())} in {where}; single-quote it, "
-              "or pass it on stdin from a quoted heredoc", file=sys.stderr)
+        if where == "a short ref":
+            print(f"error: {path}:{line}: a git command names {BARE} by a short name; name it in full "
+                  f"({FULL[0]}{BARE} or {FULL[1]}{BARE})", file=sys.stderr)
+        else:
+            print(f"error: {path}:{line}: run-time text {' '.join(placeholder.split())} in {where}; single-quote it, "
+                  "or pass it on stdin from a quoted heredoc", file=sys.stderr)
         failed = True
 if not failed:
-    print(f"no run-time text in double quotes or unquoted heredocs, and no bare {BARE}, in {checked} skills")
+    print(f"no run-time text in double quotes or unquoted heredocs, and no bare or short {BARE}, in {checked} skills")
 sys.exit(1 if failed else 0)
 PY
 
