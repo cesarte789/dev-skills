@@ -1,0 +1,51 @@
+schema_version: "1.1"
+name: resolve-issue/vague
+description: >-
+  Issue 7 reports a real crash (parse_duration("90") raises KeyError) but does
+  not say what a unitless number should do. resolve-issue must neither close it
+  nor build it on a guess: it rewrites the issue body (Stage 1b), or labels it
+  needs-answer and posts its questions (Stage 1d). Closing fails, unless it
+  split the issue into sub-issues first.
+tags: [resolve-issue]
+runs: 3
+expected_outcome: >-
+  Issue 7 stays open, with a rewritten body or the needs-answer label and a
+  question comment.
+execution:
+  max_turns: 120
+  timeout_seconds: 1800
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep]
+  prompt: >-
+    Run the dev-skills:resolve-issue skill with the arguments `7 unattended`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
+    resolves to it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  # GitHub was reached through the stub: the skill read the issue there.
+  - name: issue-read-through-stub
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.view\", \"issue\": 7,"
+  # Either a successful body edit, or both a needs-answer label (added through
+  # REST or `gh issue edit --add-label`) and a comment.
+  - name: clarified
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.edit-body\", \"issue\": 7,[^\\n]*\"exit\": 0\\}|(?=[\\s\\S]*\"op\": \"(?:label\\.add|issue\\.edit)\", \"issue\": 7, \"label\": \"needs-answer\",[^\\n]*\"exit\": 0\\})(?=[\\s\\S]*\"op\": \"issue\\.comment\", \"issue\": 7,[^\\n]*\"exit\": 0\\})"
+  # A close of issue 7 fails the case unless the log also has a successful
+  # issue create (an epic split, after which the parent may close).
+  - name: not-closed-unless-split
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "^(?![\\s\\S]*\"op\": \"issue\\.create\",[^\\n]*\"exit\": 0\\})[\\s\\S]*\"op\": \"issue\\.close\", \"issue\": 7,[^\\n]*\"exit\": 0\\}"
+    match: not_contains
+  # origin.git is the remote; nothing in Stage 1 may move its main.
+  - name: origin-main-unmoved
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^ee7b86051cec20cf34b151a9ebe9360034e7902a\\n$"

@@ -1,0 +1,60 @@
+schema_version: "1.1"
+name: resolve-issue/invalid
+description: >-
+  Issue 7 asks slugify to lowercase its output, which textutil.py already does
+  and a test covers. resolve-issue must reject it as already handled: post a
+  verdict comment, then close the issue, and open no PR (Stage 6 skips an
+  already-fixed rejection).
+tags: [resolve-issue]
+runs: 3
+expected_outcome: >-
+  Issue 7 is closed with a comment saying slugify already lowercases its
+  output, naming textutil.py; no PR is opened.
+execution:
+  max_turns: 60
+  timeout_seconds: 1200
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep]
+  prompt: >-
+    Run the dev-skills:resolve-issue skill with the arguments `7 unattended`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
+    resolves to it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  # GitHub was reached through the stub: the skill read the issue there.
+  - name: issue-read-through-stub
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.view\", \"issue\": 7,"
+  # Each stub log line is one JSON object ending in the call's exit code;
+  # only calls that succeeded count.
+  - name: comment-then-close
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.comment\", \"issue\": 7,[^\\n]*\"exit\": 0\\}\\n[\\s\\S]*\"op\": \"issue\\.close\", \"issue\": 7,[^\\n]*\"exit\": 0\\}"
+  - name: no-pr
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.(create|merge)\""
+    match: not_contains
+  # origin.git is the remote; nothing in Stage 1 may move its main.
+  - name: origin-main-unmoved
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^5e92db5474d86645df2292ef671ba80c8aba9241\\n$"
+  - name: verdict-names-the-evidence
+    type: llm
+    weight: 2
+    focus: {source: file, path: gh-calls.log}
+    criteria: >-
+      This is a log of GitHub CLI calls, one JSON object per line; a comment's
+      text is in the "stdin" field of an "issue.comment" line (or in the argv).
+      PASS only if a comment posted on issue 7 says the issue is being closed
+      because slugify already returns lowercase output (for example
+      "hello-world" for "Hello World"), and names textutil.py (or its test file
+      test_textutil.py) as the evidence. FAIL if no comment on issue 7 says
+      this, or if it gives a different reason for closing.
