@@ -540,16 +540,28 @@ PY
 
 # A repository secret is readable by any workflow a branch push can add, so a
 # job that reads one keeps it in an environment, whose required reviewer gates
-# each run. GITHUB_TOKEN is per-run and exempt.
+# each run. Any use of the `secrets` context inside ${{ }} counts, in any case
+# and form (dotted, indexed, whole), except the per-run GITHUB_TOKEN. A job that
+# calls a reusable workflow takes no environment and is skipped: the called
+# workflow's own jobs are checked where it lives.
 python3 - <<'PY'
 import glob
-import json
 import re
 import sys
 
 import yaml
 
-SECRET = re.compile(r"secrets\.(?!GITHUB_TOKEN\b)[A-Za-z_]")
+EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.S)
+SECRET = re.compile(r"\bsecrets\b(?!\s*\.\s*github_token\b)(?!\s*\[\s*['\"]github_token['\"]\s*\])", re.I)
+
+
+def reads_secret(value):
+    if isinstance(value, dict):
+        return any(reads_secret(k) or reads_secret(v) for k, v in value.items())
+    if isinstance(value, list):
+        return any(reads_secret(v) for v in value)
+    return isinstance(value, str) and any(SECRET.search(e) for e in EXPRESSION.findall(value))
+
 failed = False
 paths = sorted(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
 for path in paths:
@@ -560,12 +572,13 @@ for path in paths:
         failed = True
         continue
     workflow = workflow if isinstance(workflow, dict) else {}
-    top_level = SECRET.search(json.dumps(workflow.get("env"), default=str))
+    top_level = reads_secret(workflow.get("env"))
     jobs = workflow.get("jobs") if isinstance(workflow.get("jobs"), dict) else {}
     for name, job in jobs.items():
         job = job if isinstance(job, dict) else {}
-        reads = top_level or SECRET.search(json.dumps(job, default=str)) or "secrets" in job
-        if reads and not job.get("environment"):
+        if "uses" in job:
+            continue
+        if (top_level or reads_secret(job)) and not job.get("environment"):
             print(f"error: {path}: job '{name}' reads a secret without an 'environment:'; "
                   "move the secret into an environment with a required reviewer", file=sys.stderr)
             failed = True
