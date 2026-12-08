@@ -13,10 +13,10 @@ against) and the runs that reached the threshold out of the runs made. The
 documented fields are cases[].name, cases[].aggregates.score and, per run in
 cases[].arms.with[], `aborted` (the run scores 0). A run's own score has no
 documented field: it is read from the run's `score` or `aggregates.score`
-field if it has one, else computed as the documented weighted fraction of its graders that passed (each
-grader's `passed`, skipping those with `scored: false`). A run with neither
-shows `?` for the runs passed rather than a guess. Unknown fields are ignored,
-as the format asks.
+field if it has one, else computed as the documented weighted fraction of its
+graders that passed (each grader's `passed`, skipping those with `scored:
+false`). A run with none of these shows `?` for the runs passed rather than a
+guess. Unknown fields are ignored, as the format asks.
 
 Exits 1 when the run checked nothing (no case ran, and it did not stop early)
 or ended 0 without a readable result, so the job can never pass on an empty run;
