@@ -5,11 +5,11 @@ name: evals
 # (.claude/CLAUDE.md, Evals). It bills real sessions on the ANTHROPIC_API_KEY
 # secret and runs the branch's own copy of this file, scripts/eval-summary.py,
 # the skills and each case's scaffold.sh beside the key, so read the branch's
-# whole diff against main before dispatching or approving. Dispatch only: no pull_request trigger, so a
-# fork's code never runs with the secret. The key is a secret of the `evals`
-# environment, not of the repository, and that environment needs a required
-# reviewer: a workflow pushed on another branch then cannot read the key
-# without a human approving its run.
+# whole diff against main before dispatching or approving. Dispatch only: no
+# pull_request trigger, so a fork's code never runs with the secret. The key is
+# a secret of the `evals` environment, not of the repository, and that
+# environment needs a required reviewer: a workflow pushed on another branch
+# then cannot read the key without a human approving its run.
 on:
   workflow_dispatch:
     inputs:

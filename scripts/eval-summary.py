@@ -18,9 +18,9 @@ grader's `passed`, skipping those with `scored: false`). A run with neither
 shows `?` for the runs passed rather than a guess. Unknown fields are ignored,
 as the format asks.
 
-Exits 1 when the run checked nothing (no case ran, and it did not stop early) or ended 0
-without a readable result, so the job can never pass on an empty run; any other
-failure is already the eval step's own.
+Exits 1 when the run checked nothing (no case ran, and it did not stop early)
+or ended 0 without a readable result, so the job can never pass on an empty run;
+any other failure is already the eval step's own.
 """
 import json
 import re
