@@ -18,9 +18,10 @@ graders that passed (each grader's `passed`, skipping those with `scored:
 false`). A run with none of these shows `?` for the runs passed rather than a
 guess. Unknown fields are ignored, as the format asks.
 
-Exits 1 when no case matched the glob, or when nothing was evaluated (no case
-ran, or no readable result) although the runner exited 0, so the job can never
-pass on an empty run; any other failure is already the eval step's own.
+Exits 1 when no case matched the glob, or when the runner exited 0 although the
+result is partial or nothing was evaluated (no case ran, or no readable result),
+so the job can never pass on an empty or partial run; any other failure is
+already the eval step's own.
 """
 import json
 import re
@@ -133,7 +134,7 @@ def summary(doc, code, glob):
     stopped = stop_line(doc, code, below)
     if stopped:
         lines += ["", stopped + (" The scores above are partial." if early(doc, code) else "")]
-    return lines, 0
+    return lines, 1 if code == 0 and early(doc, code) else 0
 
 
 def main():
