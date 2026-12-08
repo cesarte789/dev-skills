@@ -18,7 +18,7 @@ graders that passed (each grader's `passed`, skipping those with `scored:
 false`). A run with none of these shows `?` for the runs passed rather than a
 guess. Unknown fields are ignored, as the format asks.
 
-Exits 1 when the run checked nothing (no case ran, and it did not stop early)
+Exits 1 when the run checked nothing (no case ran, and the runner exited 0 or 1)
 or ended 0 without a readable result, so the job can never pass on an empty run;
 any other failure is already the eval step's own.
 """
@@ -33,6 +33,7 @@ REASONS = {
 }
 STOPPED = "the eval step was stopped before it ended (cancelled, or the job timed out)"
 SIGNALS = {
+    2: "the cost ceiling was hit or the API key was rejected (exit 2)",
     130: "the runner was interrupted (exit 130)",
     143: "the runner was terminated (exit 143), e.g. by the job timeout",
 }
@@ -109,7 +110,7 @@ def summary(doc, code, glob):
     threshold = 1.0 if threshold is None else threshold
     cases = doc.get("cases") if isinstance(doc.get("cases"), list) else []
     if not cases:
-        if early(doc, code):
+        if early(doc, code) or (isinstance(code, int) and code not in (0, 1)):
             lines.append(f"{stop_line(doc, code, False)} No case finished, so nothing was evaluated.")
             return lines, 0
         lines.append(f"No case ran under `--case` {code_span(glob)}: no case matched the glob, or each one "
