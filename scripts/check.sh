@@ -229,6 +229,151 @@ FENCE = re.compile(r"[ \t]*(```+|~~~+)[ \t]*([\w-]*)")
 QUOTE = re.compile(r"[ \t]*(?:>[ \t]?)+")  # a blockquote's markers, so a fence inside one is still a fence
 SHELL = {"bash", "sh", "shell", "zsh"}
 BARE = "<default>"
+# A git command names the default branch in full (.claude/CLAUDE.md, Writing
+# skills): git resolves a short name, origin/<default> included, to a same-named
+# tag first, and a short fetch refspec fetches that tag instead of the branch. A
+# fetch or pull names the remote's own ref, refs/heads/<default>: the remote has
+# no refs/remotes/. Where git takes a branch name rather than a revision (the branch
+# git checkout or git switch moves to, a new branch's name), a bare <default> is
+# right; a start point after that name is a revision, and origin/<default> is
+# always short.
+FULL = ("refs/heads/", "refs/remotes/origin/")
+SEPARATOR = re.compile(r"&&|\|\||;|\||\n")
+GIT = re.compile(r"(?<![\w./-])git((?:\s+-[Cc]\s+\S+|\s+-\S+)*)\s+([a-z][\w-]*)")
+BRANCH_NAME = {"checkout", "switch", "branch"}
+NEW_NAME = {"-b", "-B", "-c", "-C", "--orphan"}  # checkout and switch options whose value names a new branch
+RENAME = {"-m", "-M", "-c", "-C", "-d", "-D", "--move", "--copy", "--delete"}  # git branch options taking only names
+COMMIT = {"--merged", "--no-merged", "--contains", "--no-contains", "--points-at"}  # git branch options taking a commit
+UPSTREAM = {"-u", "--set-upstream-to"}  # git branch options whose value is the upstream, not the branch
+REF = re.compile(r"[\w+/-]*$")  # the part of a ref written right before <default>
+
+
+def names_branch(sub, args):
+    """Whether a bare <default> after a git checkout, switch or branch's args is a branch name."""
+    if sub not in BRANCH_NAME:
+        return False
+    if sub == "branch":
+        if args and args[-1] in COMMIT:
+            return False
+        positional = [a for k, a in enumerate(args)
+                      if not a.startswith("-") and not (k and args[k - 1] in COMMIT | UPSTREAM)]
+        return not positional or any(a in RENAME for a in args)
+    positional = [a for a in args if not a.startswith("-")]
+    if args and args[-1] in NEW_NAME:
+        return True
+    return not positional and not any(a in NEW_NAME for a in args)
+
+
+def delimiter_line(text, i, delimiter):
+    """The offset of the line from i on that ends a heredoc with this delimiter, or len(text)."""
+    n = len(text)
+    while i < n:
+        eol = text.find("\n", i)
+        eol = n if eol < 0 else eol
+        if text[i:eol].strip() == delimiter:
+            return i
+        i = eol + 1
+    return n
+
+
+def shell_parts(text):
+    """Return the ends of the shell separators and the spans of closed $( ) and backtick
+    substitutions, all outside quotes and comments, and the spans of comments and
+    heredoc bodies, which are text rather than commands."""
+    ends, subs, texts = [], [], []
+    i, n, quote, stack, pending = 0, len(text), None, [], []
+    while i < n:
+        c = text[i]
+        if quote == "'":
+            quote = None if c == "'" else quote
+        elif quote == '"' and c == "\\":
+            i += 1
+        elif quote == '"' and c == '"':
+            quote = None
+        elif quote == '"' and not text.startswith("$(", i):
+            pass
+        elif c == "\\":
+            i += 1
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and (i == 0 or text[i - 1].isspace()):
+            eol = text.find("\n", i)
+            texts.append((i, n if eol < 0 else eol))
+            i = texts[-1][1]
+            continue
+        elif HEREDOC.match(text, i):
+            m = HEREDOC.match(text, i)
+            pending.append((m.group(1) or m.group(2) or m.group(3)).lstrip("\\"))
+            i = m.end()
+            continue
+        elif c == "\n" and pending:
+            i += 1
+            for delimiter in pending:
+                end = delimiter_line(text, i, delimiter)
+                texts.append((i, end))
+                eol = text.find("\n", end)
+                i = n if eol < 0 else eol + 1
+            pending = []
+            ends.append(i)
+            continue
+        elif text.startswith("$(", i) or c == "(":
+            stack.append((i, quote))
+            quote = None
+            i += 2 if c == "$" else 1
+            if c == "$":
+                ends.append(i)
+            continue
+        elif c == ")" and stack:
+            start, quote = stack.pop()
+            if text.startswith("$(", start):
+                subs.append((start, i + 1))
+        elif c == "`":
+            if stack and stack[-1][1] == "`":
+                start, _ = stack.pop()
+                subs.append((start, i + 1))
+            else:
+                stack.append((i, "`"))
+                ends.append(i + 1)
+        elif SEPARATOR.match(text, i):
+            i = SEPARATOR.match(text, i).end()
+            ends.append(i)
+            continue
+        i += 1
+    return ends, subs, texts
+
+
+def short_refs(text):
+    """Yield (offset, fix) for each <default> a git command names by a short or wrong name."""
+    ends, subs, texts = shell_parts(text)
+    for m in re.finditer(re.escape(BARE), text):
+        if any(a <= m.start() < b for a, b in texts):
+            continue  # a comment or heredoc body is text, not a command
+        start = max((e for e in ends if e <= m.start()
+                     and not any(a < e and b <= m.start() for a, b in subs)), default=0)
+        before = text[start:m.start()]
+        for a, b in subs:  # a substitution closed before <default> runs its own command, not this one's
+            if start <= a and b <= m.start():
+                before = before[:a - start] + "x" * (b - a) + before[b - start:]
+        commands = list(GIT.finditer(before))
+        if not commands:
+            continue
+        sub = commands[-1].group(2)
+        written = REF.search(before).group(0)
+        lead, ref = before[:len(before) - len(written)], written.lstrip("+")
+        if ref in FULL:
+            if sub in ("fetch", "pull") and ref == FULL[1] and not lead.endswith(":"):
+                yield m.start(), f"a git {sub} names {FULL[1]}{BARE}, which the remote lacks; fetch {FULL[0]}{BARE}"
+        elif ref.endswith("/") or (not ref and lead.endswith("..")):
+            yield m.start(), "short"
+        elif not ref and (not lead or lead[-1] in " \t\n'\"=:^"):
+            words = lead[commands[-1].end():].split()
+            glued = words.pop() if words and not lead[-1].isspace() else ""
+            if glued.startswith("-"):  # the value of an option, as in --merged='<default>'
+                if glued.split("=")[0] not in NEW_NAME:
+                    yield m.start(), "short"
+            elif lead.endswith("^") or not names_branch(sub, words):
+                yield m.start(), "short"
+        # anything else is part of a longer word, such as branch.<default>.remote
 
 
 def scan(text):
@@ -239,13 +384,7 @@ def scan(text):
         if c == "\n":
             i += 1
             for delimiter, quoted in pending:
-                end = i
-                while end < n:
-                    eol = text.find("\n", end)
-                    eol = n if eol < 0 else eol
-                    if text[end:eol].strip() == delimiter:
-                        break
-                    end = eol + 1
+                end = delimiter_line(text, i, delimiter)
                 if not quoted:
                     for m in PLACEHOLDER.finditer(text, i, min(end, n)):
                         yield m.start(), m.group(0), "an unquoted heredoc"
@@ -297,6 +436,7 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
             if fence.group(2) in SHELL:
                 text = "\n".join(bare[k + 1:end])
                 found += [(k + 2 + text.count("\n", 0, off), p, w) for off, p, w in scan(text)]
+                found += [(k + 2 + text.count("\n", 0, off), BARE, fix) for off, fix in short_refs(text)]
             prose[k:end + 1] = [""] * (min(end, len(lines) - 1) + 1 - k)
             k = end + 1
             continue
@@ -306,13 +446,21 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
         if "\n\n" not in span.group(1) and COMMAND.search(span.group(1)):
             line = text.count("\n", 0, span.start()) + 1
             found += [(line, p, w) for _, p, w in scan(" ".join(span.group(1).split()))]
+            found += [(line, BARE, fix) for _, fix in short_refs(" ".join(span.group(1).split()))]
     found.sort()
     for line, placeholder, where in found:
-        print(f"error: {path}:{line}: run-time text {' '.join(placeholder.split())} in {where}; single-quote it, "
-              "or pass it on stdin from a quoted heredoc", file=sys.stderr)
+        if where == "short":
+            print(f"error: {path}:{line}: a git command names {BARE} by a short name; name a revision in full "
+                  f"({FULL[0]}{BARE} or {FULL[1]}{BARE}) and a fetched branch as {FULL[0]}{BARE}",
+                  file=sys.stderr)
+        elif where.startswith("a git "):
+            print(f"error: {path}:{line}: {where}", file=sys.stderr)
+        else:
+            print(f"error: {path}:{line}: run-time text {' '.join(placeholder.split())} in {where}; single-quote it, "
+                  "or pass it on stdin from a quoted heredoc", file=sys.stderr)
         failed = True
 if not failed:
-    print(f"no run-time text in double quotes or unquoted heredocs, and no bare {BARE}, in {checked} skills")
+    print(f"no run-time text in double quotes or unquoted heredocs, and no bare or short {BARE}, in {checked} skills")
 sys.exit(1 if failed else 0)
 PY
 
