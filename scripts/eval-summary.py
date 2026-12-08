@@ -64,11 +64,11 @@ def graded(run):
 def run_score(run):
     if not isinstance(run, dict):
         return None
+    if run.get("aborted"):
+        return 0.0
     score = number(run.get("score"))
     if score is None and isinstance(run.get("aggregates"), dict):
         score = number(run["aggregates"].get("score"))
-    if score is None and run.get("aborted"):
-        score = 0.0
     return graded(run) if score is None else score
 
 
