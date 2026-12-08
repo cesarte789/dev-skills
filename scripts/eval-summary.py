@@ -18,9 +18,9 @@ graders that passed (each grader's `passed`, skipping those with `scored:
 false`). A run with none of these shows `?` for the runs passed rather than a
 guess. Unknown fields are ignored, as the format asks.
 
-Exits 1 when the run checked nothing (no case ran, and the runner exited 0 or 1)
-or ended 0 without a readable result, so the job can never pass on an empty run;
-any other failure is already the eval step's own.
+Exits 1 when no case matched the glob, or when nothing was evaluated (no case
+ran, or no readable result) although the runner exited 0, so the job can never
+pass on an empty run; any other failure is already the eval step's own.
 """
 import json
 import re
@@ -112,7 +112,7 @@ def summary(doc, code, glob):
     if not cases:
         if early(doc, code) or (isinstance(code, int) and code not in (0, 1)):
             lines.append(f"{stop_line(doc, code, False)} No case finished, so nothing was evaluated.")
-            return lines, 0
+            return lines, 1 if code == 0 else 0
         lines.append(f"No case ran under `--case` {code_span(glob)}: no case matched the glob, or each one "
                      "that did failed to load. The eval step's log says which.")
         return lines, 1
