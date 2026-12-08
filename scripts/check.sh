@@ -232,17 +232,19 @@ BARE = "<default>"
 # A git command names the default branch in full (.claude/CLAUDE.md, Writing
 # skills): git resolves a short name, origin/<default> included, to a same-named
 # tag first, and a short fetch refspec fetches that tag instead of the branch. A
-# fetch names the remote's own ref, refs/heads/<default>: the remote has no
-# refs/remotes/. Where git takes a branch name rather than a revision (the branch
+# fetch or pull names the remote's own ref, refs/heads/<default>: the remote has
+# no refs/remotes/. Where git takes a branch name rather than a revision (the branch
 # git checkout or git switch moves to, a new branch's name), a bare <default> is
 # right; a start point after that name is a revision, and origin/<default> is
 # always short.
 FULL = ("refs/heads/", "refs/remotes/origin/")
-SEPARATOR = re.compile(r"&&|\|\||;|\||\$\(|`|(?<!\\)\n")
+SEPARATOR = re.compile(r"&&|\|\||;|\||\$\(|`|\n")
 GIT = re.compile(r"(?<![\w./-])git((?:\s+-[Cc]\s+\S+|\s+-\S+)*)\s+([a-z][\w-]*)")
 BRANCH_NAME = {"checkout", "switch", "branch"}
 NEW_NAME = {"-b", "-B", "-c", "-C", "--orphan"}  # checkout and switch options whose value names a new branch
 RENAME = {"-m", "-M", "-c", "-C", "-d", "-D", "--move", "--copy", "--delete"}  # git branch options taking only names
+COMMIT = {"--merged", "--no-merged", "--contains", "--no-contains", "--points-at"}  # git branch options taking a commit
+UPSTREAM = {"-u", "--set-upstream-to"}  # git branch options whose value is the upstream, not the branch
 REF = re.compile(r"[\w+/-]*$")  # the part of a ref written right before <default>
 
 
@@ -250,18 +252,48 @@ def names_branch(sub, args):
     """Whether a bare <default> after a git checkout, switch or branch's args is a branch name."""
     if sub not in BRANCH_NAME:
         return False
-    positional = [a for a in args if not a.startswith("-")]
     if sub == "branch":
+        if args and args[-1] in COMMIT:
+            return False
+        positional = [a for k, a in enumerate(args)
+                      if not a.startswith("-") and not (k and args[k - 1] in COMMIT | UPSTREAM)]
         return not positional or any(a in RENAME for a in args)
+    positional = [a for a in args if not a.startswith("-")]
     if args and args[-1] in NEW_NAME:
         return True
     return not positional and not any(a in NEW_NAME for a in args)
 
 
+def separators(text):
+    """Yield the end of each shell separator outside quotes, comments and backslash escapes."""
+    i, n, quote = 0, len(text), None
+    while i < n:
+        c = text[i]
+        if quote:
+            if c == quote:
+                quote = None
+            elif c == "\\" and quote == '"':
+                i += 1
+        elif c in "'\"":
+            quote = c
+        elif c == "\\":
+            i += 1
+        elif c == "#" and (i == 0 or text[i - 1].isspace()):
+            eol = text.find("\n", i)
+            i = n if eol < 0 else eol
+            continue
+        elif SEPARATOR.match(text, i):
+            i = SEPARATOR.match(text, i).end()
+            yield i
+            continue
+        i += 1
+
+
 def short_refs(text):
     """Yield (offset, fix) for each <default> a git command names by a short or wrong name."""
+    ends = list(separators(text))
     for m in re.finditer(re.escape(BARE), text):
-        start = max((s.end() for s in SEPARATOR.finditer(text, 0, m.start())), default=0)
+        start = max((e for e in ends if e <= m.start()), default=0)
         commands = list(GIT.finditer(text, start, m.start()))
         if not commands:
             continue
@@ -270,8 +302,8 @@ def short_refs(text):
         written = REF.search(before).group(0)
         lead, ref = before[:len(before) - len(written)], written.lstrip("+")
         if ref in FULL:
-            if sub == "fetch" and ref == FULL[1] and not lead.endswith(":"):
-                yield m.start(), f"a git fetch names {FULL[1]}{BARE}, which the remote lacks; fetch {FULL[0]}{BARE}"
+            if sub in ("fetch", "pull") and ref == FULL[1] and not lead.endswith(":"):
+                yield m.start(), f"a git {sub} names {FULL[1]}{BARE}, which the remote lacks; fetch {FULL[0]}{BARE}"
         elif ref.endswith("/") or (not ref and lead.endswith("..")):
             yield m.start(), "short"
         elif not ref and (not lead or lead[-1] in " \t\n'\"=:^"):
@@ -365,7 +397,7 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
             print(f"error: {path}:{line}: a git command names {BARE} by a short name; name a revision in full "
                   f"({FULL[0]}{BARE} or {FULL[1]}{BARE}) and a fetched branch as {FULL[0]}{BARE}",
                   file=sys.stderr)
-        elif where.startswith("a git fetch"):
+        elif where.startswith("a git "):
             print(f"error: {path}:{line}: {where}", file=sys.stderr)
         else:
             print(f"error: {path}:{line}: run-time text {' '.join(placeholder.split())} in {where}; single-quote it, "
