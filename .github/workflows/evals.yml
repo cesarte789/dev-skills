@@ -3,8 +3,9 @@ name: evals
 # Runs the eval suites under evals/ on demand. Only a human dispatches it, from
 # the Actions tab on the branch to evaluate: an agent or skill never does
 # (.claude/CLAUDE.md, Evals). It bills real sessions on the ANTHROPIC_API_KEY
-# secret and runs each case's scaffold.sh on the runner, so read any changed
-# scaffold.sh before dispatching. Dispatch only: no pull_request trigger, so a
+# secret and runs the branch's own copy of this file, scripts/eval-summary.py,
+# the skills and each case's scaffold.sh beside the key, so read the branch's
+# whole diff against main before dispatching or approving. Dispatch only: no pull_request trigger, so a
 # fork's code never runs with the secret. The key is a secret of the `evals`
 # environment, not of the repository, and that environment needs a required
 # reviewer: a workflow pushed on another branch then cannot read the key
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       case:
-        description: The --case glob (* runs every suite)
+        description: The --case glob, matched against suite-qualified case names such as review-diff/planted-bug
         required: true
         default: "*"
         type: string
@@ -83,11 +84,12 @@ jobs:
         env:
           KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         # The artifact is public on a public repo, and the results hold the
-        # runs' transcripts. A grep error fails closed: nothing is uploaded.
+        # runs' transcripts. -R follows symlinks, as the upload does. A grep
+        # error fails closed: nothing is uploaded.
         run: |
           [ -n "$KEY" ] && [ -d evals/results ] || exit 0
           status=0
-          grep -rqF -- "$KEY" evals/results || status=$?
+          grep -RqF -- "$KEY" evals/results || status=$?
           if [ "$status" -ne 1 ]; then
             echo "::error::evals/results/ holds the API key, or could not be searched: the results are not uploaded."
             exit 1

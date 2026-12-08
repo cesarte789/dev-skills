@@ -18,7 +18,7 @@ grader's `passed`, skipping those with `scored: false`). A run with neither
 shows `?` for the runs passed rather than a guess. Unknown fields are ignored,
 as the format asks.
 
-Exits 1 when the run checked nothing (no case matched the glob) or ended 0
+Exits 1 when the run checked nothing (no case ran, and it did not stop early) or ended 0
 without a readable result, so the job can never pass on an empty run; any other
 failure is already the eval step's own.
 """
@@ -32,6 +32,10 @@ REASONS = {
     "auth_failed": "the API key was rejected",
 }
 STOPPED = "the eval step was stopped before it ended (cancelled, or the job timed out)"
+SIGNALS = {
+    130: "the runner was interrupted (exit 130)",
+    143: "the runner was terminated (exit 143), e.g. by the job timeout",
+}
 
 
 def number(value):
@@ -78,12 +82,18 @@ def code_span(text):
     return f"{ticks} {text} {ticks}"
 
 
+def early(doc, code):
+    return bool(doc.get("partial")) or code == "stopped" or code in SIGNALS
+
+
 def stop_line(doc, code, below):
     if doc.get("partial"):
         reason = doc.get("partialReason")
         return f"Stopped early: {REASONS.get(reason, cell(reason or 'no reason given'))}."
     if code == "stopped":
         return f"Stopped early: {STOPPED}."
+    if code in SIGNALS:
+        return f"Stopped early: {SIGNALS[code]}."
     if code == 1 and not below:
         return ("The runner exited with code 1, though no case scored below the threshold: a case file "
                 "failed to load, a run could not start, or a run ended on an API error. The eval step's "
@@ -99,10 +109,11 @@ def summary(doc, code, glob):
     threshold = 1.0 if threshold is None else threshold
     cases = doc.get("cases") if isinstance(doc.get("cases"), list) else []
     if not cases:
-        if doc.get("partial") or code == "stopped":
+        if early(doc, code):
             lines.append(f"{stop_line(doc, code, False)} No case finished, so nothing was evaluated.")
             return lines, 0
-        lines.append(f"No case matched `--case` {code_span(glob)}: nothing was evaluated.")
+        lines.append(f"No case ran under `--case` {code_span(glob)}: no case matched the glob, or each one "
+                     "that did failed to load. The eval step's log says which.")
         return lines, 1
     lines += [f"Threshold {threshold:g}.", "", "| Case | Score | Runs passed |", "| --- | --- | --- |"]
     below = False
@@ -120,8 +131,7 @@ def summary(doc, code, glob):
         lines.append(f"| {cell(case.get('name', '?'))} | {'?' if score is None else f'{score:.2f}'} | {passed} |")
     stopped = stop_line(doc, code, below)
     if stopped:
-        partial = doc.get("partial") or code == "stopped"
-        lines += ["", stopped + (" The scores above are partial." if partial else "")]
+        lines += ["", stopped + (" The scores above are partial." if early(doc, code) else "")]
     return lines, 0
 
 
