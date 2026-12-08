@@ -238,7 +238,7 @@ BARE = "<default>"
 # right; a start point after that name is a revision, and origin/<default> is
 # always short.
 FULL = ("refs/heads/", "refs/remotes/origin/")
-SEPARATOR = re.compile(r"&&|\|\||;|\||\$\(|`|\n")
+SEPARATOR = re.compile(r"&&|\|\||;|\||\n")
 GIT = re.compile(r"(?<![\w./-])git((?:\s+-[Cc]\s+\S+|\s+-\S+)*)\s+([a-z][\w-]*)")
 BRANCH_NAME = {"checkout", "switch", "branch"}
 NEW_NAME = {"-b", "-B", "-c", "-C", "--orphan"}  # checkout and switch options whose value names a new branch
@@ -264,41 +264,98 @@ def names_branch(sub, args):
     return not positional and not any(a in NEW_NAME for a in args)
 
 
-def separators(text):
-    """Yield the end of each shell separator outside quotes, comments and backslash escapes."""
-    i, n, quote = 0, len(text), None
+def delimiter_line(text, i, delimiter):
+    """The offset of the line from i on that ends a heredoc with this delimiter, or len(text)."""
+    n = len(text)
+    while i < n:
+        eol = text.find("\n", i)
+        eol = n if eol < 0 else eol
+        if text[i:eol].strip() == delimiter:
+            return i
+        i = eol + 1
+    return n
+
+
+def shell_parts(text):
+    """Return the ends of the shell separators, the spans of closed $( ) and backtick
+    substitutions, and the spans of heredoc bodies, outside quotes and comments."""
+    ends, subs, bodies = [], [], []
+    i, n, quote, stack, pending = 0, len(text), None, [], []
     while i < n:
         c = text[i]
-        if quote:
-            if c == quote:
-                quote = None
-            elif c == "\\" and quote == '"':
-                i += 1
-        elif c in "'\"":
-            quote = c
+        if quote == "'":
+            quote = None if c == "'" else quote
+        elif quote == '"' and c == "\\":
+            i += 1
+        elif quote == '"' and c == '"':
+            quote = None
+        elif quote == '"' and not text.startswith("$(", i):
+            pass
         elif c == "\\":
             i += 1
+        elif c in "'\"":
+            quote = c
         elif c == "#" and (i == 0 or text[i - 1].isspace()):
             eol = text.find("\n", i)
             i = n if eol < 0 else eol
             continue
+        elif HEREDOC.match(text, i):
+            m = HEREDOC.match(text, i)
+            pending.append((m.group(1) or m.group(2) or m.group(3)).lstrip("\\"))
+            i = m.end()
+            continue
+        elif c == "\n" and pending:
+            i += 1
+            for delimiter in pending:
+                end = delimiter_line(text, i, delimiter)
+                bodies.append((i, end))
+                eol = text.find("\n", end)
+                i = n if eol < 0 else eol + 1
+            pending = []
+            ends.append(i)
+            continue
+        elif text.startswith("$(", i) or c == "(":
+            stack.append((i, quote))
+            quote = None
+            i += 2 if c == "$" else 1
+            if c == "$":
+                ends.append(i)
+            continue
+        elif c == ")" and stack:
+            start, quote = stack.pop()
+            if text.startswith("$(", start):
+                subs.append((start, i + 1))
+        elif c == "`":
+            if stack and stack[-1][1] == "`":
+                start, _ = stack.pop()
+                subs.append((start, i + 1))
+            else:
+                stack.append((i, "`"))
+                ends.append(i + 1)
         elif SEPARATOR.match(text, i):
             i = SEPARATOR.match(text, i).end()
-            yield i
+            ends.append(i)
             continue
         i += 1
+    return ends, subs, bodies
 
 
 def short_refs(text):
     """Yield (offset, fix) for each <default> a git command names by a short or wrong name."""
-    ends = list(separators(text))
+    ends, subs, bodies = shell_parts(text)
     for m in re.finditer(re.escape(BARE), text):
-        start = max((e for e in ends if e <= m.start()), default=0)
-        commands = list(GIT.finditer(text, start, m.start()))
+        if any(a <= m.start() < b for a, b in bodies):
+            continue  # a heredoc body is text, not a command
+        start = max((e for e in ends if e <= m.start()
+                     and not any(a < e and b <= m.start() for a, b in subs)), default=0)
+        before = text[start:m.start()]
+        for a, b in subs:  # a substitution closed before <default> runs its own command, not this one's
+            if start <= a and b <= m.start():
+                before = before[:a - start] + "x" * (b - a) + before[b - start:]
+        commands = list(GIT.finditer(before))
         if not commands:
             continue
         sub = commands[-1].group(2)
-        before = text[start:m.start()]
         written = REF.search(before).group(0)
         lead, ref = before[:len(before) - len(written)], written.lstrip("+")
         if ref in FULL:
@@ -307,9 +364,12 @@ def short_refs(text):
         elif ref.endswith("/") or (not ref and lead.endswith("..")):
             yield m.start(), "short"
         elif not ref and (not lead or lead[-1] in " \t\n'\"=:^"):
-            prior = text[commands[-1].end():m.start() - len(written)]
-            args = prior.split()[:-1] if prior and not prior[-1].isspace() else prior.split()
-            if lead.endswith("^") or not names_branch(sub, args):
+            words = lead[commands[-1].end():].split()
+            glued = words.pop() if words and not lead[-1].isspace() else ""
+            if glued.startswith("-"):  # the value of an option, as in --merged='<default>'
+                if glued.split("=")[0] not in NEW_NAME:
+                    yield m.start(), "short"
+            elif lead.endswith("^") or not names_branch(sub, words):
                 yield m.start(), "short"
         # anything else is part of a longer word, such as branch.<default>.remote
 
@@ -322,13 +382,7 @@ def scan(text):
         if c == "\n":
             i += 1
             for delimiter, quoted in pending:
-                end = i
-                while end < n:
-                    eol = text.find("\n", end)
-                    eol = n if eol < 0 else eol
-                    if text[end:eol].strip() == delimiter:
-                        break
-                    end = eol + 1
+                end = delimiter_line(text, i, delimiter)
                 if not quoted:
                     for m in PLACEHOLDER.finditer(text, i, min(end, n)):
                         yield m.start(), m.group(0), "an unquoted heredoc"
