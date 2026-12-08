@@ -553,10 +553,24 @@ import sys
 
 import yaml
 
-EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.S)
 TOKEN_INDEX = re.compile(r"\bsecrets\s*\[\s*'github_token'\s*\]", re.I)
 LITERAL = re.compile(r"'(?:[^']|'')*'")
 SECRET = re.compile(r"(?<![\w.\-])secrets(?![\w\-])(?!\s*\.\s*github_token\b)", re.I)
+
+
+def expressions(text):
+    """Each ${{ }} body, ended by the first }} outside a '...' literal, as GitHub reads it."""
+    start = text.find("${{")
+    while start != -1:
+        i, quoted = start + 3, False
+        while i < len(text):
+            if text[i] == "'":
+                quoted = not quoted  # '' inside a literal toggles twice: an escaped quote
+            elif not quoted and text.startswith("}}", i):
+                break
+            i += 1
+        yield text[start + 3:i]
+        start = text.find("${{", i + 2)
 
 
 def reads_secret(value):
@@ -566,7 +580,7 @@ def reads_secret(value):
         return any(reads_secret(v) for v in value)
     if not isinstance(value, str):
         return False
-    for expr in EXPRESSION.findall(value):
+    for expr in expressions(value):
         expr = LITERAL.sub("''", TOKEN_INDEX.sub("", expr))
         if SECRET.search(expr):
             return True
@@ -587,13 +601,13 @@ for path in paths:
     jobs = workflow.get("jobs") if isinstance(workflow.get("jobs"), dict) else {}
     for name, job in jobs.items():
         job = job if isinstance(job, dict) else {}
-        if not (top_level or reads_secret(job)):
-            continue
         if "uses" in job:
+            if not reads_secret(job):  # workflow-level env never reaches a called workflow
+                continue
             print(f"error: {path}: job '{name}' passes a secret to a reusable workflow; "
                   "read it in the called job, under an environment", file=sys.stderr)
             failed = True
-        elif not job.get("environment"):
+        elif (top_level or reads_secret(job)) and not job.get("environment"):
             print(f"error: {path}: job '{name}' reads a secret without an 'environment:'; "
                   "move the secret into an environment with a required reviewer", file=sys.stderr)
             failed = True
