@@ -3,19 +3,27 @@
 
 Usage: eval-summary.py <result.json> <runner exit code> <case glob>
 
+The exit code is the runner's, `stopped` when the eval step started but was
+killed before it ended (cancelled, or the job timed out), or empty when the eval
+step never ran.
+
 Reads the document `claude plugin eval --json` writes (schemaVersion 1) and
 prints one row per case: its score (the mean run score --threshold is compared
 against) and the runs that reached the threshold out of the runs made. The
-documented fields are cases[].name and cases[].aggregates.score; a run's own
-score is not documented, so a case whose runs carry no readable score shows
-`?` for the runs passed rather than a guess. Unknown fields are ignored, as the
-format asks.
+documented fields are cases[].name, cases[].aggregates.score and, per run in
+cases[].arms.with[], `aborted` (the run scores 0). A run's own score has no
+documented field: it is read from a `score` field if the run has one, else
+computed as the documented weighted fraction of its graders that passed (each
+grader's `passed`, skipping those with `scored: false`). A run with neither
+shows `?` for the runs passed rather than a guess. Unknown fields are ignored,
+as the format asks.
 
 Exits 1 when the run checked nothing (no case matched the glob) or ended 0
 without a readable result, so the job can never pass on an empty run; any other
 failure is already the eval step's own.
 """
 import json
+import re
 import sys
 
 REASONS = {
@@ -23,10 +31,30 @@ REASONS = {
     "interrupted": "the run was interrupted",
     "auth_failed": "the API key was rejected",
 }
+STOPPED = "the eval step was stopped before it ended (cancelled, or the job timed out)"
 
 
 def number(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def graded(run):
+    """The weighted fraction of the run's scored graders that passed, or None."""
+    for value in run.values():
+        if not (isinstance(value, list) and value):
+            continue
+        if not all(isinstance(g, dict) and isinstance(g.get("passed"), bool) for g in value):
+            continue
+        total = passed = 0.0
+        for grader in value:
+            if grader.get("scored") is False:
+                continue
+            weight = number(grader.get("weight"))
+            weight = 1.0 if weight is None else weight
+            total += weight
+            passed += weight if grader["passed"] else 0.0
+        return passed / total if total > 0 else None
+    return None
 
 
 def run_score(run):
@@ -35,11 +63,34 @@ def run_score(run):
     score = number(run.get("score"))
     if score is None and isinstance(run.get("aggregates"), dict):
         score = number(run["aggregates"].get("score"))
-    return score
+    if score is None and run.get("aborted"):
+        score = 0.0
+    return graded(run) if score is None else score
 
 
 def cell(text):
     return str(text).replace("|", "\\|").replace("\n", " ")
+
+
+def code_span(text):
+    text = str(text).replace("\n", " ")
+    ticks = "`" * (max((len(run) for run in re.findall("`+", text)), default=0) + 1)
+    return f"{ticks} {text} {ticks}"
+
+
+def stop_line(doc, code, below):
+    if doc.get("partial"):
+        reason = doc.get("partialReason")
+        return f"Stopped early: {REASONS.get(reason, cell(reason or 'no reason given'))}."
+    if code == "stopped":
+        return f"Stopped early: {STOPPED}."
+    if code == 1 and not below:
+        return ("The runner exited with code 1, though no case scored below the threshold: a case file "
+                "failed to load, a run could not start, or a run ended on an API error. The eval step's "
+                "log says which.")
+    if isinstance(code, int) and code not in (0, 1):
+        return f"The runner exited with code {code}."
+    return None
 
 
 def summary(doc, code, glob):
@@ -48,12 +99,17 @@ def summary(doc, code, glob):
     threshold = 1.0 if threshold is None else threshold
     cases = doc.get("cases") if isinstance(doc.get("cases"), list) else []
     if not cases:
-        lines.append(f"No case matched `--case {cell(glob)}`: nothing was evaluated.")
+        if doc.get("partial") or code == "stopped":
+            lines.append(f"{stop_line(doc, code, False)} No case finished, so nothing was evaluated.")
+            return lines, 0
+        lines.append(f"No case matched `--case` {code_span(glob)}: nothing was evaluated.")
         return lines, 1
     lines += [f"Threshold {threshold:g}.", "", "| Case | Score | Runs passed |", "| --- | --- | --- |"]
+    below = False
     for case in cases:
         case = case if isinstance(case, dict) else {}
         score = number((case.get("aggregates") or {}).get("score"))
+        below = below or score is None or score < threshold
         runs = ((case.get("arms") or {}).get("with")) or []
         runs = runs if isinstance(runs, list) else []
         scores = [run_score(run) for run in runs]
@@ -62,20 +118,19 @@ def summary(doc, code, glob):
         else:
             passed = f"?/{len(runs)}" if runs else "?"
         lines.append(f"| {cell(case.get('name', '?'))} | {'?' if score is None else f'{score:.2f}'} | {passed} |")
-    if doc.get("partial"):
-        reason = doc.get("partialReason")
-        lines += ["", f"Stopped early: {REASONS.get(reason, cell(reason or 'no reason given'))}. The scores above are partial."]
-    elif code not in (0, 1):
-        lines += ["", f"The runner exited with code {code}."]
+    stopped = stop_line(doc, code, below)
+    if stopped:
+        partial = doc.get("partial") or code == "stopped"
+        lines += ["", stopped + (" The scores above are partial." if partial else "")]
     return lines, 0
 
 
 def main():
-    path, glob = sys.argv[1], sys.argv[3]
+    path, raw, glob = sys.argv[1], sys.argv[2], sys.argv[3]
     try:
-        code = int(sys.argv[2])
+        code = int(raw)
     except ValueError:
-        code = None  # the eval step never ran, e.g. a setup step failed first
+        code = "stopped" if raw == "stopped" else None  # None: the eval step never ran
     try:
         with open(path, encoding="utf-8") as f:
             doc = json.load(f)
@@ -85,6 +140,8 @@ def main():
         print("## Evals\n")
         if code is None:
             print("No result: the eval step did not run.")
+        elif code == "stopped":
+            print(f"No result: {STOPPED}.")
         else:
             print(f"No readable result: the runner exited with code {code} ({cell(e)}).")
         return 1 if code == 0 else 0

@@ -5,7 +5,10 @@ name: evals
 # (.claude/CLAUDE.md, Evals). It bills real sessions on the ANTHROPIC_API_KEY
 # secret and runs each case's scaffold.sh on the runner, so read any changed
 # scaffold.sh before dispatching. Dispatch only: no pull_request trigger, so a
-# fork's code never runs with the secret.
+# fork's code never runs with the secret. The key is a secret of the `evals`
+# environment, not of the repository, and that environment needs a required
+# reviewer: a workflow pushed on another branch then cannot read the key
+# without a human approving its run.
 on:
   workflow_dispatch:
     inputs:
@@ -30,6 +33,7 @@ concurrency:
 jobs:
   eval:
     runs-on: ubuntu-latest
+    environment: evals
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
@@ -56,10 +60,13 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CASE: ${{ inputs.case }}
           MAX_COST_USD: ${{ inputs.max_cost_usd }}
-        # Exit 1: a case scored below the threshold (1.0 by default). Exit 2:
-        # the cost ceiling or a rejected key stopped the run early.
+        # Exit 1: a case scored below the threshold (1.0 by default), or a case
+        # or run failed. Exit 2: the cost ceiling or a rejected key stopped the
+        # run early. `started` tells the summary that a step killed before it
+        # wrote `code` (cancelled, or the job timed out) did run.
         run: |
           mkdir -p evals/results
+          echo "started=true" >> "$GITHUB_OUTPUT"
           code=0
           claude plugin eval . --case "$CASE" --scaffold --trust-plugin --allow-tools Bash --ablation none --no-publish --max-cost-usd "$MAX_COST_USD" --concurrency 3 --json evals/results/result.json || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
@@ -68,10 +75,25 @@ jobs:
         if: always()
         env:
           CASE: ${{ inputs.case }}
-          CODE: ${{ steps.eval.outputs.code }}
+          CODE: ${{ steps.eval.outputs.code || (steps.eval.outputs.started && 'stopped') || '' }}
         run: python3 scripts/eval-summary.py evals/results/result.json "$CODE" "$CASE" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - name: Check the results hold no API key
+        id: keycheck
         if: always()
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        # The artifact is public on a public repo, and the results hold the
+        # runs' transcripts. A grep error fails closed: nothing is uploaded.
+        run: |
+          [ -n "$KEY" ] && [ -d evals/results ] || exit 0
+          status=0
+          grep -rqF -- "$KEY" evals/results || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "::error::evals/results/ holds the API key, or could not be searched: the results are not uploaded."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.keycheck.outcome == 'success'
         with:
           name: eval-results
           path: evals/results/
