@@ -12,8 +12,8 @@ prints one row per case: its score (the mean run score --threshold is compared
 against) and the runs that reached the threshold out of the runs made. The
 documented fields are cases[].name, cases[].aggregates.score and, per run in
 cases[].arms.with[], `aborted` (the run scores 0). A run's own score has no
-documented field: it is read from a `score` field if the run has one, else
-computed as the documented weighted fraction of its graders that passed (each
+documented field: it is read from the run's `score` or `aggregates.score`
+field if it has one, else computed as the documented weighted fraction of its graders that passed (each
 grader's `passed`, skipping those with `scored: false`). A run with neither
 shows `?` for the runs passed rather than a guess. Unknown fields are ignored,
 as the format asks.
