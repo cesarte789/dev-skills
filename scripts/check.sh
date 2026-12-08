@@ -277,9 +277,10 @@ def delimiter_line(text, i, delimiter):
 
 
 def shell_parts(text):
-    """Return the ends of the shell separators, the spans of closed $( ) and backtick
-    substitutions, and the spans of heredoc bodies, outside quotes and comments."""
-    ends, subs, bodies = [], [], []
+    """Return the ends of the shell separators and the spans of closed $( ) and backtick
+    substitutions, all outside quotes and comments, and the spans of comments and
+    heredoc bodies, which are text rather than commands."""
+    ends, subs, texts = [], [], []
     i, n, quote, stack, pending = 0, len(text), None, [], []
     while i < n:
         c = text[i]
@@ -297,7 +298,8 @@ def shell_parts(text):
             quote = c
         elif c == "#" and (i == 0 or text[i - 1].isspace()):
             eol = text.find("\n", i)
-            i = n if eol < 0 else eol
+            texts.append((i, n if eol < 0 else eol))
+            i = texts[-1][1]
             continue
         elif HEREDOC.match(text, i):
             m = HEREDOC.match(text, i)
@@ -308,7 +310,7 @@ def shell_parts(text):
             i += 1
             for delimiter in pending:
                 end = delimiter_line(text, i, delimiter)
-                bodies.append((i, end))
+                texts.append((i, end))
                 eol = text.find("\n", end)
                 i = n if eol < 0 else eol + 1
             pending = []
@@ -337,15 +339,15 @@ def shell_parts(text):
             ends.append(i)
             continue
         i += 1
-    return ends, subs, bodies
+    return ends, subs, texts
 
 
 def short_refs(text):
     """Yield (offset, fix) for each <default> a git command names by a short or wrong name."""
-    ends, subs, bodies = shell_parts(text)
+    ends, subs, texts = shell_parts(text)
     for m in re.finditer(re.escape(BARE), text):
-        if any(a <= m.start() < b for a, b in bodies):
-            continue  # a heredoc body is text, not a command
+        if any(a <= m.start() < b for a, b in texts):
+            continue  # a comment or heredoc body is text, not a command
         start = max((e for e in ends if e <= m.start()
                      and not any(a < e and b <= m.start() for a, b in subs)), default=0)
         before = text[start:m.start()]
