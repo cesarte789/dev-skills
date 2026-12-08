@@ -464,9 +464,10 @@ if not failed:
 sys.exit(1 if failed else 0)
 PY
 
-# evals/ ships alongside the plugin but is never loaded at install time, and CI
-# never runs the cases (they bill real sessions and need a sandbox), so a broken
-# case.yaml would sit undetected until the next by-hand run. Shape-check them here
+# evals/ ships alongside the plugin but is never loaded at install time, and this
+# script never runs the cases (they bill real sessions and need a sandbox; the
+# evals workflow runs them, on demand), so a broken case.yaml would sit
+# undetected until the next eval run. Shape-check them here
 # — parse only, never run — the way the output-style frontmatter is checked above.
 python3 - <<'PY'
 import glob

@@ -1,0 +1,79 @@
+name: evals
+
+# Runs the eval suites under evals/ on demand. Only a human dispatches it, from
+# the Actions tab on the branch to evaluate: an agent or skill never does
+# (.claude/CLAUDE.md, Evals). It bills real sessions on the ANTHROPIC_API_KEY
+# secret and runs each case's scaffold.sh on the runner, so read any changed
+# scaffold.sh before dispatching. Dispatch only: no pull_request trigger, so a
+# fork's code never runs with the secret.
+on:
+  workflow_dispatch:
+    inputs:
+      case:
+        description: The --case glob (* runs every suite)
+        required: true
+        default: "*"
+        type: string
+      max_cost_usd:
+        description: Hard cost ceiling for the run, in USD
+        required: true
+        default: "10"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm install -g @anthropic-ai/claude-code && pip install pyyaml
+      - name: Install the sandbox backend
+        # --allow-tools Bash refuses to run without it. Ubuntu 24.04's AppArmor
+        # blocks the unprivileged user namespaces bubblewrap needs; the sysctl
+        # is absent on older images, where nothing blocks them.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap socat
+          if sudo sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: claude plugin eval
+        id: eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CASE: ${{ inputs.case }}
+          MAX_COST_USD: ${{ inputs.max_cost_usd }}
+        # Exit 1: a case scored below the threshold (1.0 by default). Exit 2:
+        # the cost ceiling or a rejected key stopped the run early.
+        run: |
+          mkdir -p evals/results
+          code=0
+          claude plugin eval . --case "$CASE" --scaffold --trust-plugin --allow-tools Bash --ablation none --no-publish --max-cost-usd "$MAX_COST_USD" --concurrency 3 --json evals/results/result.json || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+      - name: Job summary
+        if: always()
+        env:
+          CASE: ${{ inputs.case }}
+          CODE: ${{ steps.eval.outputs.code }}
+        run: python3 scripts/eval-summary.py evals/results/result.json "$CODE" "$CASE" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: evals/results/
+          retention-days: 30
+          if-no-files-found: warn
