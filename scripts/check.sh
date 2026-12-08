@@ -233,13 +233,29 @@ BARE = "<default>"
 # skills): git resolves a short name, origin/<default> included, to a same-named
 # tag first, and a short fetch refspec fetches that tag instead of the branch. A
 # fetch names the remote's own ref, refs/heads/<default>: the remote has no
-# refs/remotes/. git checkout, git switch and git branch take a branch name, so
-# a bare <default> there is right, though origin/<default> is still short.
+# refs/remotes/. Where git takes a branch name rather than a revision (the branch
+# git checkout or git switch moves to, a new branch's name), a bare <default> is
+# right; a start point after that name is a revision, and origin/<default> is
+# always short.
 FULL = ("refs/heads/", "refs/remotes/origin/")
 SEPARATOR = re.compile(r"&&|\|\||;|\||\$\(|`|(?<!\\)\n")
 GIT = re.compile(r"(?<![\w./-])git((?:\s+-[Cc]\s+\S+|\s+-\S+)*)\s+([a-z][\w-]*)")
 BRANCH_NAME = {"checkout", "switch", "branch"}
+NEW_NAME = {"-b", "-B", "-c", "-C", "--orphan"}  # checkout and switch options whose value names a new branch
+RENAME = {"-m", "-M", "-c", "-C", "-d", "-D", "--move", "--copy", "--delete"}  # git branch options taking only names
 REF = re.compile(r"[\w+/-]*$")  # the part of a ref written right before <default>
+
+
+def names_branch(sub, args):
+    """Whether a bare <default> after a git checkout, switch or branch's args is a branch name."""
+    if sub not in BRANCH_NAME:
+        return False
+    positional = [a for a in args if not a.startswith("-")]
+    if sub == "branch":
+        return not positional or any(a in RENAME for a in args)
+    if args and args[-1] in NEW_NAME:
+        return True
+    return not positional and not any(a in NEW_NAME for a in args)
 
 
 def short_refs(text):
@@ -258,8 +274,11 @@ def short_refs(text):
                 yield m.start(), f"a git fetch names {FULL[1]}{BARE}, which the remote lacks; fetch {FULL[0]}{BARE}"
         elif ref.endswith("/") or (not ref and lead.endswith("..")):
             yield m.start(), "short"
-        elif not ref and (not lead or lead[-1] in " \t\n'\"=:") and sub not in BRANCH_NAME:
-            yield m.start(), "short"
+        elif not ref and (not lead or lead[-1] in " \t\n'\"=:^"):
+            prior = text[commands[-1].end():m.start() - len(written)]
+            args = prior.split()[:-1] if prior and not prior[-1].isspace() else prior.split()
+            if lead.endswith("^") or not names_branch(sub, args):
+                yield m.start(), "short"
         # anything else is part of a longer word, such as branch.<default>.remote
 
 
