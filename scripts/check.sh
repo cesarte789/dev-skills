@@ -538,6 +538,77 @@ for path in sorted(glob.glob("evals/**/case.yaml", recursive=True)):
 sys.exit(1 if failed else 0)
 PY
 
+# A repository secret is readable by any workflow a branch push can add, so a
+# job that reads one keeps it in an environment, whose required reviewer gates
+# each run. GITHUB_TOKEN is per-run and exempt.
+python3 - <<'PY'
+import glob
+import json
+import re
+import sys
+
+import yaml
+
+SECRET = re.compile(r"secrets\.(?!GITHUB_TOKEN\b)[A-Za-z_]")
+failed = False
+paths = sorted(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
+for path in paths:
+    try:
+        workflow = yaml.safe_load(open(path, encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        print(f"error: {path}: failed to parse: {e}", file=sys.stderr)
+        failed = True
+        continue
+    workflow = workflow if isinstance(workflow, dict) else {}
+    top_level = SECRET.search(json.dumps(workflow.get("env"), default=str))
+    jobs = workflow.get("jobs") if isinstance(workflow.get("jobs"), dict) else {}
+    for name, job in jobs.items():
+        job = job if isinstance(job, dict) else {}
+        reads = top_level or SECRET.search(json.dumps(job, default=str)) or "secrets" in job
+        if reads and not job.get("environment"):
+            print(f"error: {path}: job '{name}' reads a secret without an 'environment:'; "
+                  "move the secret into an environment with a required reviewer", file=sys.stderr)
+            failed = True
+if not failed:
+    print(f"every job that reads a secret has an environment, in {len(paths)} workflows")
+sys.exit(1 if failed else 0)
+PY
+
+# The evals job summary is the version-bump gate, so it must never pass a run
+# that evaluated nothing or stopped early while the runner exited 0.
+python3 - <<'PY'
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+ONE_CASE = [{"name": "s/c", "aggregates": {"score": 1}, "arms": {"with": [{"score": 1}]}}]
+EXPECT = [  # (result document or None for a missing file, runner code, exit status)
+    ({"cases": []}, "0", 1),
+    ({"partial": True, "partialReason": "interrupted", "cases": []}, "0", 1),
+    ({"partial": True, "partialReason": "cost_ceiling", "cases": ONE_CASE}, "0", 1),
+    (None, "0", 1),
+    ({"cases": ONE_CASE}, "0", 0),
+]
+failed = False
+with tempfile.TemporaryDirectory() as tmp:
+    for i, (doc, code, want) in enumerate(EXPECT):
+        path = os.path.join(tmp, f"{i}.json")
+        if doc is not None:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(doc, f)
+        got = subprocess.run([sys.executable, "-I", "scripts/eval-summary.py", path, code, "*"],
+                             stdout=subprocess.DEVNULL).returncode
+        if got != want:
+            print(f"error: scripts/eval-summary.py exited {got}, not {want}, on {json.dumps(doc)} "
+                  f"with runner code {code}", file=sys.stderr)
+            failed = True
+if not failed:
+    print(f"scripts/eval-summary.py fails every empty or partial run that exited 0 ({len(EXPECT)} cases)")
+sys.exit(1 if failed else 0)
+PY
+
 base="${1:-}"
 [ -z "$base" ] && exit 0
 if ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
