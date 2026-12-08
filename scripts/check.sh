@@ -541,9 +541,11 @@ PY
 # A repository secret is readable by any workflow a branch push can add, so a
 # job that reads one keeps it in an environment, whose required reviewer gates
 # each run. Any use of the `secrets` context inside ${{ }} counts, in any case
-# and form (dotted, indexed, whole), except the per-run GITHUB_TOKEN. A job that
-# calls a reusable workflow takes no environment and is skipped: the called
-# workflow's own jobs are checked where it lives.
+# and form (dotted, indexed, whole), except the per-run GITHUB_TOKEN; text in
+# an expression's '...' string literals does not. A job that calls a reusable
+# workflow takes no environment, so it may not pass one at all: the called job
+# reads it under its own environment. (`secrets: inherit` is no expression and
+# passes.)
 python3 - <<'PY'
 import glob
 import re
@@ -552,7 +554,9 @@ import sys
 import yaml
 
 EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.S)
-SECRET = re.compile(r"(?<![\w.\-'\"])secrets(?![\w\-'\"])(?!\s*\.\s*github_token\b)(?!\s*\[\s*['\"]github_token['\"]\s*\])", re.I)
+TOKEN_INDEX = re.compile(r"\bsecrets\s*\[\s*'github_token'\s*\]", re.I)
+LITERAL = re.compile(r"'(?:[^']|'')*'")
+SECRET = re.compile(r"(?<![\w.\-])secrets(?![\w\-])(?!\s*\.\s*github_token\b)", re.I)
 
 
 def reads_secret(value):
@@ -560,7 +564,14 @@ def reads_secret(value):
         return any(reads_secret(k) or reads_secret(v) for k, v in value.items())
     if isinstance(value, list):
         return any(reads_secret(v) for v in value)
-    return isinstance(value, str) and any(SECRET.search(e) for e in EXPRESSION.findall(value))
+    if not isinstance(value, str):
+        return False
+    for expr in EXPRESSION.findall(value):
+        expr = LITERAL.sub("''", TOKEN_INDEX.sub("", expr))
+        if SECRET.search(expr):
+            return True
+    return False
+
 
 failed = False
 paths = sorted(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
@@ -576,14 +587,18 @@ for path in paths:
     jobs = workflow.get("jobs") if isinstance(workflow.get("jobs"), dict) else {}
     for name, job in jobs.items():
         job = job if isinstance(job, dict) else {}
-        if "uses" in job:
+        if not (top_level or reads_secret(job)):
             continue
-        if (top_level or reads_secret(job)) and not job.get("environment"):
+        if "uses" in job:
+            print(f"error: {path}: job '{name}' passes a secret to a reusable workflow; "
+                  "read it in the called job, under an environment", file=sys.stderr)
+            failed = True
+        elif not job.get("environment"):
             print(f"error: {path}: job '{name}' reads a secret without an 'environment:'; "
                   "move the secret into an environment with a required reviewer", file=sys.stderr)
             failed = True
 if not failed:
-    print(f"every job that reads a secret has an environment, reusable-workflow callers aside, in {len(paths)} workflows")
+    print(f"every job that reads a secret has an environment, in {len(paths)} workflows")
 sys.exit(1 if failed else 0)
 PY
 
