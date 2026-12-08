@@ -552,7 +552,7 @@ import sys
 import yaml
 
 EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.S)
-SECRET = re.compile(r"\bsecrets\b(?!\s*\.\s*github_token\b)(?!\s*\[\s*['\"]github_token['\"]\s*\])", re.I)
+SECRET = re.compile(r"(?<![\w.\-'\"])secrets(?![\w\-'\"])(?!\s*\.\s*github_token\b)(?!\s*\[\s*['\"]github_token['\"]\s*\])", re.I)
 
 
 def reads_secret(value):
@@ -583,12 +583,14 @@ for path in paths:
                   "move the secret into an environment with a required reviewer", file=sys.stderr)
             failed = True
 if not failed:
-    print(f"every job that reads a secret has an environment, in {len(paths)} workflows")
+    print(f"every job that reads a secret has an environment, reusable-workflow callers aside, in {len(paths)} workflows")
 sys.exit(1 if failed else 0)
 PY
 
 # The evals job summary is the version-bump gate, so it must never pass a run
-# that evaluated nothing or stopped early while the runner exited 0.
+# that evaluated nothing or stopped early while the runner exited 0. This pins a
+# fixed set of empty, partial and missing results, plus one complete result
+# that must pass; it is not an exhaustive test.
 python3 - <<'PY'
 import json
 import os
@@ -618,7 +620,7 @@ with tempfile.TemporaryDirectory() as tmp:
                   f"with runner code {code}", file=sys.stderr)
             failed = True
 if not failed:
-    print(f"scripts/eval-summary.py fails every empty or partial run that exited 0 ({len(EXPECT)} cases)")
+    print(f"scripts/eval-summary.py gives the expected exit status on {len(EXPECT)} fixed results")
 sys.exit(1 if failed else 0)
 PY
 
