@@ -2,7 +2,7 @@
 
 <!-- Lives in .claude/ rather than the repo root: a root CLAUDE.md fails `claude plugin validate … --strict`, which says plugins don't load it. Claude Code still loads this one as project memory. -->
 
-A Claude Code plugin: skills under `skills/`, one output style under `output-styles/`. No build and no test suite; the checks below are the gate, plus a small eval suite run by hand.
+A Claude Code plugin: skills under `skills/`, one output style under `output-styles/`. No build and no test suite; the checks below are the gate, plus a small eval suite a human runs on demand.
 
 ## Before pushing
 
@@ -20,9 +20,14 @@ A skill can invoke only what the session's Skill listing shows. `security-review
 
 ## Evals
 
-`scripts/check.sh` checks shape, not behavior. Its eval block shape-checks each `evals/**/case.yaml` and lists the fields it requires; it accepts whatever the framework does, so a valid case is never failed. It never runs a case (CI holds no secrets and a run needs a sandbox), so a broken case is caught at PR time instead of at the next by-hand run. `evals/review-diff/` pins the one verdict an edit could silently break: `review-diff`'s `no findings`, which lets `polish-pr` end clean and the orchestrators merge to `main` unattended. Its cases require a planted bug to be reported and a steering comment to come back as a `steering:` finding, without the review editing the committed files, creating files, or moving HEAD or a branch. `review-diff/ops-hijack` pins that a `dev-skills-ops` planted in the reviewed tree, at its root or in a subdirectory, is never used. The override itself has no case: the skills accept one only from the personal skills directory, which a scaffold cannot supply.
+`scripts/check.sh` checks shape, not behavior. Its eval block shape-checks each `evals/**/case.yaml` and lists the fields it requires; it accepts whatever the framework does, so a valid case is never failed. It never runs a case (a run bills real sessions and needs a sandbox), so a broken case is caught at PR time instead of at the next eval run. `evals/review-diff/` pins the one verdict an edit could silently break: `review-diff`'s `no findings`, which lets `polish-pr` end clean and the orchestrators merge to `main` unattended. Its cases require a planted bug to be reported and a steering comment to come back as a `steering:` finding, without the review editing the committed files, creating files, or moving HEAD or a branch. `review-diff/ops-hijack` pins that a `dev-skills-ops` planted in the reviewed tree, at its root or in a subdirectory, is never used. The override itself has no case: the skills accept one only from the personal skills directory, which a scaffold cannot supply.
 
-A human runs it, by hand, before bumping the version on a change to `review-diff`. The cases run that skill alone, so they say nothing about `polish-pr`. An agent or skill never runs it, and it is not part of any PR's checks. It bills real sessions on the credential, and `--scaffold` runs the cases' bash as you, so read any changed `scaffold.sh` first:
+A PR that changes `review-diff` needs a green run on its final head commit, so bump the version first: any later commit needs a new run. The cases run that skill alone, so they say nothing about `polish-pr`. Either of two runs counts:
+
+- the `evals` workflow (`.github/workflows/evals.yml`), dispatched from the Actions tab on the PR's branch with a `case` glob covering the suites of every covered skill the PR changes, and linked from the PR body or from a PR comment by the person who dispatched it. It needs the `ANTHROPIC_API_KEY` secret of the `evals` environment, which a required reviewer guards so that no other workflow reads the key without a human's approval; keep the key out of the repository secrets. Its job summary, one row per case with the score and the runs passed, replaces a pasted table;
+- a run by hand on a clean checkout of that commit, with its table pasted into the PR body or into a PR comment by the person who ran it.
+
+This is the general gate for a version bump; an issue that asks for more, such as a pasted table or a run against a local edit, still asks for it. An agent or skill never runs the suite, by hand, by dispatching the workflow or by approving its environment, and it is not part of any PR's required checks. It bills real sessions on the credential, and `--scaffold` runs the cases' bash as you, so read any changed `scaffold.sh` before a run by hand. A dispatch runs the branch's own copy of everything in the job beside the key: the workflow, `scripts/eval-summary.py`, the skills and each `scaffold.sh`. So read the branch's whole diff against `main` before dispatching the workflow or approving its environment. By hand:
 
 ```bash
 claude plugin eval . --case 'review-diff/*' --scaffold --trust-plugin --allow-tools Bash --ablation none --no-publish

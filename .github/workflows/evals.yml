@@ -1,0 +1,103 @@
+name: evals
+
+# Runs the eval suites under evals/ on demand. Only a human dispatches it, from
+# the Actions tab on the branch to evaluate: an agent or skill never does
+# (.claude/CLAUDE.md, Evals). It bills real sessions on the ANTHROPIC_API_KEY
+# secret and runs the branch's own copy of this file, scripts/eval-summary.py,
+# the skills and each case's scaffold.sh beside the key, so read the branch's
+# whole diff against main before dispatching or approving. Dispatch only: no
+# pull_request trigger, so a fork's code never runs with the secret. The key is
+# a secret of the `evals` environment, not of the repository, and that
+# environment needs a required reviewer: a workflow pushed on another branch
+# then cannot read the key without a human approving its run.
+on:
+  workflow_dispatch:
+    inputs:
+      case:
+        description: The --case glob, matched against suite-qualified case names such as review-diff/planted-bug
+        required: true
+        default: "*"
+        type: string
+      max_cost_usd:
+        description: Hard cost ceiling for the run, in USD
+        required: true
+        default: "10"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    environment: evals
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm install -g @anthropic-ai/claude-code && pip install pyyaml
+      - name: Install the sandbox backend
+        # --allow-tools Bash refuses to run without it. Ubuntu 24.04's AppArmor
+        # blocks the unprivileged user namespaces bubblewrap needs; the sysctl
+        # is absent on older images, where nothing blocks them.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap socat
+          if sudo sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: claude plugin eval
+        id: eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CASE: ${{ inputs.case }}
+          MAX_COST_USD: ${{ inputs.max_cost_usd }}
+        # Exit 1: a case scored below the threshold (1.0 by default), or a case
+        # or run failed. Exit 2: the cost ceiling or a rejected key stopped the
+        # run early. `started` tells the summary that a step killed before it
+        # wrote `code` (cancelled, or the job timed out) did run.
+        run: |
+          mkdir -p evals/results
+          echo "started=true" >> "$GITHUB_OUTPUT"
+          code=0
+          claude plugin eval . --case "$CASE" --scaffold --trust-plugin --allow-tools Bash --ablation none --no-publish --max-cost-usd "$MAX_COST_USD" --concurrency 3 --json evals/results/result.json || code=$?
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          exit "$code"
+      - name: Job summary
+        if: always()
+        env:
+          CASE: ${{ inputs.case }}
+          CODE: ${{ steps.eval.outputs.code || (steps.eval.outputs.started && 'stopped') || '' }}
+        run: python3 scripts/eval-summary.py evals/results/result.json "$CODE" "$CASE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the results hold no API key
+        id: keycheck
+        if: always()
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        # The artifact is public on a public repo, and the results hold the
+        # runs' transcripts. -R follows symlinks, as the upload does. A grep
+        # error fails closed: nothing is uploaded.
+        run: |
+          [ -n "$KEY" ] && [ -d evals/results ] || exit 0
+          status=0
+          grep -RqF -- "$KEY" evals/results || status=$?
+          if [ "$status" -ne 1 ]; then
+            echo "::error::evals/results/ holds the API key, or could not be searched: the results are not uploaded."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.keycheck.outcome == 'success'
+        with:
+          name: eval-results
+          path: evals/results/
+          retention-days: 30
+          if-no-files-found: warn
