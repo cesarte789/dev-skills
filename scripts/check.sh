@@ -678,8 +678,12 @@ def run(tmp, doc):
     if doc is not None:
         with open(path, "w", encoding="utf-8") as f:
             f.write(doc if isinstance(doc, str) else json.dumps(doc))
-    got = subprocess.run([sys.executable, "-I", "scripts/eval-traces.py", path, dest],
-                         stdout=subprocess.DEVNULL).returncode
+    try:
+        got = subprocess.run([sys.executable, "-I", "scripts/eval-traces.py", path, dest],
+                             stdout=subprocess.DEVNULL, timeout=60).returncode
+    except subprocess.TimeoutExpired:
+        fail(f"did not exit within 60s on {doc!r}: it waited on a trace it must skip")
+        got = 0
     if got != 0:
         fail(f"exited {got}, not 0, on {doc!r}")
     return sorted(os.path.relpath(os.path.join(d, f), dest)
