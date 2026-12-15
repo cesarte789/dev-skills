@@ -680,8 +680,9 @@ def fail(message):
 def run(tmp, doc):
     path, dest = os.path.join(tmp, "result.json"), os.path.join(tmp, "traces")
     if doc is not None:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(doc if isinstance(doc, str) else json.dumps(doc))
+        with open(path, "wb") as f:
+            f.write(doc if isinstance(doc, bytes) else
+                    (doc if isinstance(doc, str) else json.dumps(doc)).encode("utf-8"))
     try:
         done = subprocess.run([sys.executable, "-I", "scripts/eval-traces.py", path, dest],
                               stdout=subprocess.PIPE, text=True, timeout=60)
@@ -696,11 +697,14 @@ def run(tmp, doc):
 
 
 MARKER = "read-from-the-result"
-UNREADABLE = (None, "not json", [], {"cases": 3}, {"cases": [{"name": "s/c", "arms": {"with": 1}}]})
+UNREADABLE = (None, "not json", [], {"cases": 3}, {"cases": [{"name": "s/c", "arms": {"with": 1}}]},
+              b'{"cases": [{"name": "' + MARKER.encode() + b'"}]}\xff')
 for doc in UNREADABLE:
     with tempfile.TemporaryDirectory() as tmp:
         if run(tmp, doc):
             fail(f"copied a trace from {doc!r}")
+        if MARKER in run.out:
+            fail(f"printed a value it read from {doc!r} into the public job log")
 with tempfile.TemporaryDirectory() as tmp:
     tmp = os.path.realpath(tmp)  # macOS: $TMPDIR lies under the /var symlink
     real = os.path.join(tmp, "real")

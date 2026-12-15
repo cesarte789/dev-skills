@@ -32,9 +32,10 @@ def warn(message):
 
 def why(error):
     """An error's type and reason, never its repr: a decode error's repr holds
-    every byte it was given, and a warning lands in the public job log."""
-    if isinstance(error, UnicodeDecodeError):
-        return f"UnicodeDecodeError: {error.reason} at byte {error.start}"
+    every byte it was given, an encode error names the character it failed on,
+    and a warning lands in the public job log."""
+    if isinstance(error, (UnicodeDecodeError, UnicodeEncodeError)):
+        return f"{type(error).__name__}: {error.reason} at {error.start}"
     if isinstance(error, OSError) and error.strerror:
         return f"{type(error).__name__}: {error.strerror}"  # not the path it names
     return f"{type(error).__name__}: {error}".replace("\n", " ")
