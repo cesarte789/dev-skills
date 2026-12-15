@@ -43,6 +43,10 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        # Nothing here pushes or fetches. Keep GITHUB_TOKEN out of .git/config,
+        # where a run's Bash could read it into a trace.
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
