@@ -654,9 +654,10 @@ sys.exit(1 if failed else 0)
 PY
 
 # The evals workflow copies each run's trace into its artifact when asked. The
-# copy must never fail the job, and must take only a regular file reached
-# through no symlink, so that no other file on the runner reaches a public
-# artifact. This pins a fixed set of results; it is not an exhaustive test.
+# copy must never fail or hang the job (each run here gets 60 seconds), and must
+# take only a regular file reached through no symlink, so that no other file on
+# the runner reaches a public artifact. This pins a fixed set of results; it is
+# not an exhaustive test.
 python3 - <<'PY'
 import json
 import os
@@ -718,7 +719,7 @@ with tempfile.TemporaryDirectory() as tmp:
     if got != want:
         fail(f"copied {got}, not {want}")
 if not failed:
-    print(f"scripts/eval-traces.py copies only the traces it must, and never fails, on {len(UNREADABLE) + 1} fixed results")
+    print(f"scripts/eval-traces.py copies only the traces it must, and never fails or hangs, on {len(UNREADABLE) + 1} fixed results")
 sys.exit(1 if failed else 0)
 PY
 

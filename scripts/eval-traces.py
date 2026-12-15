@@ -9,8 +9,8 @@ with the runner. This copies each one to <destination>/<case>/<arm>-run<N>.jsonl
 with one directory per `/`-separated part of the case name and every part
 reduced to A-Z a-z 0-9 . _ -. It skips a trace whose path holds a symlink, opens
 the file without following one or waiting on it, and copies only a regular
-file. A name that two cases reduce to the same target keeps the first trace and
-warns about the rest. A warning names an error's type and reason, never the
+file, removing a copy that failed partway. A name that two cases reduce to the
+same target keeps the first trace and warns about the rest. A warning names an error's type and reason, never the
 content it read.
 
 Anything it cannot copy, or a result it cannot read, is a warning, never a
@@ -55,7 +55,11 @@ def copy(source, target):
             raise OSError("opened through a symlink")
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, "xb") as dst:
-            shutil.copyfileobj(src, dst)
+            try:
+                shutil.copyfileobj(src, dst)
+            except BaseException:
+                os.unlink(target)  # never leave a partial trace in the artifact
+                raise
 
 
 def collect(path, dest):
