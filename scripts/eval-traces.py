@@ -9,11 +9,11 @@ with the runner. This copies each one to
 <destination>/<case>/<arm>-run<N>.jsonl, with one directory per `/`-separated
 part of the case name and every part reduced to A-Z a-z 0-9 . _ -. It skips a
 trace whose path holds a symlink, opens the file without following one or
-waiting on it, and copies only a regular file, removing a copy that failed
-partway. A name that two cases reduce to the same target keeps the first trace
-and warns about the rest. A warning names the run only by its sanitized target
-and the error only by its type and reason: it prints no other value or content
-it read.
+waiting on it, and copies only a regular file with no other hard link, removing
+a copy that failed partway. A name that two cases reduce to the same target
+keeps the first trace and warns about the rest. A warning names the run only by
+its sanitized target and the error only by its type and reason: it prints no
+other value or content it read.
 
 Anything it cannot copy, or a result it cannot read, is a warning, never a
 failure: it always exits 0, so the traces never decide whether a run passed.
@@ -50,8 +50,11 @@ def copy(source, target):
     if os.path.realpath(os.path.dirname(absolute)) != os.path.dirname(absolute):
         raise OSError("its directory is reached through a symlink")
     with os.fdopen(os.open(absolute, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as src:
-        if not stat.S_ISREG(os.fstat(src.fileno()).st_mode):
+        info = os.fstat(src.fileno())
+        if not stat.S_ISREG(info.st_mode):
             raise OSError("not a regular file")
+        if info.st_nlink != 1:  # a hard link can name any file on the runner
+            raise OSError("has more than one link")
         # A directory swapped for a symlink after the check above would still
         # be followed by the open: where /proc says what was opened, compare.
         opened = f"/proc/self/fd/{src.fileno()}"
@@ -96,7 +99,7 @@ def collect(path, dest):
                 target = os.path.join(dest, *parts, f"{part(arm)}-run{i}.jsonl")
                 try:
                     copy(trace, target)
-                except OSError as e:
+                except (OSError, ValueError) as e:  # ValueError: a NUL in the path
                     warn(f"{where}: trace not copied ({why(e)})")
                     continue
                 copied += 1

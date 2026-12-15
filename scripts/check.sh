@@ -654,12 +654,13 @@ sys.exit(1 if failed else 0)
 PY
 
 # The evals workflow copies each run's trace into its artifact when asked. The
-# copy must never fail or hang the job (each run here gets 60 seconds), and must
-# take only a regular file reached through no symlink, so that no other file on
-# the runner reaches a public artifact. It copies each trace byte for byte,
-# keeps the first of two traces with one target, and prints no value from the
-# results into the public job log but a run's sanitized target. This pins a
-# fixed set of results; it is not an exhaustive test.
+# copy must never fail or hang the job (each run here gets 60 seconds), and
+# must take only a regular file reached through no symlink and with no other
+# link, so that no other file on the runner reaches a public artifact. It
+# copies each trace byte for byte, keeps the first of two traces with one
+# target, and prints no value from the results into the public job log but a
+# run's sanitized target. This pins a fixed set of results; it is not an
+# exhaustive test.
 python3 - <<'PY'
 import json
 import os
@@ -714,9 +715,12 @@ with tempfile.TemporaryDirectory() as tmp:
     os.symlink(trace, os.path.join(tmp, "file-link.jsonl"))
     os.symlink(real, os.path.join(tmp, "dir-link"))
     os.mkfifo(os.path.join(tmp, "fifo.jsonl"))
+    with open(os.path.join(tmp, "other"), "w", encoding="utf-8") as f:
+        f.write("another file on the runner\n")
+    os.link(os.path.join(tmp, "other"), os.path.join(tmp, "hard.jsonl"))
     runs = [{"tracePath": trace}, {"tracePath": os.path.join(tmp, "file-link.jsonl")},
             {"tracePath": os.path.join(tmp, "dir-link", "trace.jsonl")}, {"tracePath": real},
-            {"tracePath": os.path.join(tmp, "missing.jsonl")}, {"tracePath": os.path.join(tmp, "fifo.jsonl")}, {}]
+            {"tracePath": os.path.join(tmp, "missing.jsonl")}, {"tracePath": os.path.join(tmp, "fifo.jsonl")}, {}, {"tracePath": tmp + "/nul\0.jsonl"}, {"tracePath": os.path.join(tmp, "hard.jsonl")}, {"tracePath": trace}]
     doc = {"cases": [{"name": "s/c", "arms": {"with": runs}},
                      {"name": "s/a b", "arms": {"with": [{"tracePath": first}]}},
                      {"name": "s/a_b", "arms": {"with": [{"tracePath": second}]}},
@@ -724,7 +728,7 @@ with tempfile.TemporaryDirectory() as tmp:
                      {"name": {"k": MARKER}, "arms": {"with": [{"tracePath": trace},
                                                                {"tracePath": os.path.join(tmp, MARKER)}]}}]}
     want = {os.path.join("_..", "x", "with-run1.jsonl"): trace, os.path.join("s", "a_b", "with-run1.jsonl"): first,
-            os.path.join("s", "c", "with-run1.jsonl"): trace, os.path.join("_unnamed", "with-run1.jsonl"): trace}
+            os.path.join("s", "c", "with-run1.jsonl"): trace, os.path.join("s", "c", "with-run10.jsonl"): trace, os.path.join("_unnamed", "with-run1.jsonl"): trace}
     got = run(tmp, doc)
     if got != sorted(want):
         fail(f"copied {got}, not {sorted(want)}")
