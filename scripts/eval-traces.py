@@ -54,12 +54,13 @@ def copy(source, target):
         if os.path.isdir("/proc/self/fd") and os.readlink(opened) != absolute:
             raise OSError("opened through a symlink")
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        with open(target, "xb") as dst:
-            try:
+        dst = open(target, "xb")
+        try:
+            with dst:  # closing flushes the buffer, which can fail too
                 shutil.copyfileobj(src, dst)
-            except BaseException:
-                os.unlink(target)  # never leave a partial trace in the artifact
-                raise
+        except BaseException:
+            os.unlink(target)  # never leave a partial trace in the artifact
+            raise
 
 
 def collect(path, dest):
