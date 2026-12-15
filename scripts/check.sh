@@ -656,8 +656,10 @@ PY
 # The evals workflow copies each run's trace into its artifact when asked. The
 # copy must never fail or hang the job (each run here gets 60 seconds), and must
 # take only a regular file reached through no symlink, so that no other file on
-# the runner reaches a public artifact. This pins a fixed set of results; it is
-# not an exhaustive test.
+# the runner reaches a public artifact. It copies each trace byte for byte,
+# keeps the first of two traces with one target, and prints no value from the
+# results into the public job log but a run's sanitized target. This pins a
+# fixed set of results; it is not an exhaustive test.
 python3 - <<'PY'
 import json
 import os
@@ -680,17 +682,19 @@ def run(tmp, doc):
         with open(path, "w", encoding="utf-8") as f:
             f.write(doc if isinstance(doc, str) else json.dumps(doc))
     try:
-        got = subprocess.run([sys.executable, "-I", "scripts/eval-traces.py", path, dest],
-                             stdout=subprocess.DEVNULL, timeout=60).returncode
+        done = subprocess.run([sys.executable, "-I", "scripts/eval-traces.py", path, dest],
+                              stdout=subprocess.PIPE, text=True, timeout=60)
+        got, run.out = done.returncode, done.stdout
     except subprocess.TimeoutExpired:
         fail(f"did not exit within 60s on {doc!r}: it waited on a trace it must skip")
-        got = 0
+        got, run.out = 0, ""
     if got != 0:
         fail(f"exited {got}, not 0, on {doc!r}")
     return sorted(os.path.relpath(os.path.join(d, f), dest)
                   for d, _, fs in os.walk(dest) for f in fs)
 
 
+MARKER = "read-from-the-result"
 UNREADABLE = (None, "not json", [], {"cases": 3}, {"cases": [{"name": "s/c", "arms": {"with": 1}}]})
 for doc in UNREADABLE:
     with tempfile.TemporaryDirectory() as tmp:
@@ -703,6 +707,10 @@ with tempfile.TemporaryDirectory() as tmp:
     trace = os.path.join(real, "trace.jsonl")
     with open(trace, "w", encoding="utf-8") as f:
         f.write("{}\n")
+    first, second = os.path.join(real, "first.jsonl"), os.path.join(real, "second.jsonl")
+    for path in (first, second):  # two cases that reduce to one target: the first wins
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(path + "\n")
     os.symlink(trace, os.path.join(tmp, "file-link.jsonl"))
     os.symlink(real, os.path.join(tmp, "dir-link"))
     os.mkfifo(os.path.join(tmp, "fifo.jsonl"))
@@ -710,16 +718,24 @@ with tempfile.TemporaryDirectory() as tmp:
             {"tracePath": os.path.join(tmp, "dir-link", "trace.jsonl")}, {"tracePath": real},
             {"tracePath": os.path.join(tmp, "missing.jsonl")}, {"tracePath": os.path.join(tmp, "fifo.jsonl")}, {}]
     doc = {"cases": [{"name": "s/c", "arms": {"with": runs}},
-                     {"name": "s/a b", "arms": {"with": [{"tracePath": trace}]}},
-                     {"name": "s/a_b", "arms": {"with": [{"tracePath": trace}]}},
-                     {"name": "../x", "arms": {"with": [{"tracePath": trace}]}}]}
-    want = sorted([os.path.join("_..", "x", "with-run1.jsonl"), os.path.join("s", "a_b", "with-run1.jsonl"),
-                   os.path.join("s", "c", "with-run1.jsonl")])
+                     {"name": "s/a b", "arms": {"with": [{"tracePath": first}]}},
+                     {"name": "s/a_b", "arms": {"with": [{"tracePath": second}]}},
+                     {"name": "../x", "arms": {"with": [{"tracePath": trace}]}},
+                     {"name": {"k": MARKER}, "arms": {"with": [{"tracePath": trace},
+                                                               {"tracePath": os.path.join(tmp, MARKER)}]}}]}
+    want = {os.path.join("_..", "x", "with-run1.jsonl"): trace, os.path.join("s", "a_b", "with-run1.jsonl"): first,
+            os.path.join("s", "c", "with-run1.jsonl"): trace, os.path.join("_unnamed", "with-run1.jsonl"): trace}
     got = run(tmp, doc)
-    if got != want:
-        fail(f"copied {got}, not {want}")
+    if got != sorted(want):
+        fail(f"copied {got}, not {sorted(want)}")
+    for target in set(got) & set(want):
+        with open(os.path.join(tmp, "traces", target), "rb") as a, open(want[target], "rb") as b:
+            if a.read() != b.read():
+                fail(f"{target} does not hold the bytes of {want[target]}")
+    if MARKER in run.out:
+        fail("printed a value it read from the result into the public job log")
 if not failed:
-    print(f"scripts/eval-traces.py copies only the traces it must, and never fails or hangs, on {len(UNREADABLE) + 1} fixed results")
+    print(f"scripts/eval-traces.py copies only the traces it must, byte for byte, prints no value it read but a sanitized target, and never fails or hangs, on {len(UNREADABLE) + 1} fixed results")
 sys.exit(1 if failed else 0)
 PY
 
