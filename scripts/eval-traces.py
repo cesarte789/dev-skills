@@ -5,12 +5,13 @@ Usage: eval-traces.py <result.json> <destination directory>
 
 `claude plugin eval --json` names each run's transcript in the run's
 `tracePath` (cases[].arms.<arm>[]), a file outside the workspace that is lost
-with the runner. This copies each one to <destination>/<case>/<arm>-run<N>.jsonl,
-with one directory per `/`-separated part of the case name and every part
-reduced to A-Z a-z 0-9 . _ -. It skips a trace whose path holds a symlink, opens
-the file without following one or waiting on it, and copies only a regular
-file, removing a copy that failed partway. A name that two cases reduce to the
-same target keeps the first trace and warns about the rest. A warning names an error's type and reason, never the
+with the runner. This copies each one to
+<destination>/<case>/<arm>-run<N>.jsonl, with one directory per `/`-separated
+part of the case name and every part reduced to A-Z a-z 0-9 . _ -. It skips a
+trace whose path holds a symlink, opens the file without following one or
+waiting on it, and copies only a regular file, removing a copy that failed
+partway. A name that two cases reduce to the same target keeps the first trace
+and warns about the rest. A warning names an error's type and reason, never the
 content it read.
 
 Anything it cannot copy, or a result it cannot read, is a warning, never a
