@@ -72,6 +72,46 @@ jobs:
           claude plugin eval . --case "$CASE" --scaffold --trust-plugin --allow-tools Bash --ablation none --no-publish --max-cost-usd "$MAX_COST_USD" --concurrency 3 --json evals/results/result.json || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit "$code"
+      - name: Collect the run traces
+        if: always()
+        # Each run's transcript is written outside the workspace, at its
+        # tracePath, and goes with the runner. Copy it under evals/results/traces/
+        # so the key check below scans it and the artifact keeps it. A missing
+        # trace is a warning, never a failure.
+        run: |
+          python3 -I - <<'PY'
+          import json, os, re, shutil
+
+          src, dest = "evals/results/result.json", "evals/results/traces"
+
+          def safe(text):
+              text = re.sub(r"[^A-Za-z0-9._-]+", "_", str(text))
+              return text if text.strip(".") else "_" + text
+
+          try:
+              with open(src) as f:
+                  doc = json.load(f)
+          except (OSError, ValueError) as e:
+              print(f"No traces collected: {src} is unreadable ({e!r}).")
+              raise SystemExit(0)
+          copied = 0
+          for case in doc.get("cases") or []:
+              if not isinstance(case, dict):
+                  continue
+              arms = case.get("arms") if isinstance(case.get("arms"), dict) else {}
+              for arm, runs in arms.items():
+                  for i, run in enumerate(runs if isinstance(runs, list) else [], 1):
+                      path = run.get("tracePath") if isinstance(run, dict) else None
+                      where = f"{case.get('name')!r} {arm!r} run {i}"
+                      if not (isinstance(path, str) and os.path.isfile(path) and not os.path.islink(path)):
+                          print(f"::warning::{where}: no trace file at {path!r}")
+                          continue
+                      target = os.path.join(dest, safe(case.get("name")), f"{safe(arm)}-run{i}.jsonl")
+                      os.makedirs(os.path.dirname(target), exist_ok=True)
+                      shutil.copyfile(path, target)
+                      copied += 1
+          print(f"Copied {copied} run traces to {dest}/.")
+          PY
       - name: Job summary
         if: always()
         env:
