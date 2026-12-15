@@ -685,7 +685,7 @@ def run(tmp, doc):
                     (doc if isinstance(doc, str) else json.dumps(doc)).encode("utf-8"))
     try:
         done = subprocess.run([sys.executable, "-I", "scripts/eval-traces.py", path, dest],
-                              stdout=subprocess.PIPE, text=True, timeout=60)
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
         got, run.out = done.returncode, done.stdout
     except subprocess.TimeoutExpired:
         fail(f"did not exit within 60s on {doc!r}: it waited on a trace it must skip")
@@ -697,6 +697,7 @@ def run(tmp, doc):
 
 
 MARKER = "read-from-the-result"
+ARM = "../../escaped"  # an arm key is read from the result too
 UNREADABLE = (None, "not json", [], {"cases": 3}, {"cases": [{"name": "s/c", "arms": {"with": 1}}]},
               b'{"cases": [{"name": "' + MARKER.encode() + b'"}]}\xff')
 for doc in UNREADABLE:
@@ -729,10 +730,12 @@ with tempfile.TemporaryDirectory() as tmp:
                      {"name": "s/a b", "arms": {"with": [{"tracePath": first}]}},
                      {"name": "s/a_b", "arms": {"with": [{"tracePath": second}]}},
                      {"name": "../x", "arms": {"with": [{"tracePath": trace}]}},
+                     {"name": "s/arm", "arms": {ARM: [{"tracePath": trace}, {"tracePath": os.path.join(tmp, "gone")}]}},
                      {"name": {"k": MARKER}, "arms": {"with": [{"tracePath": trace},
                                                                {"tracePath": os.path.join(tmp, MARKER)}]}}]}
     want = {os.path.join("_..", "x", "with-run1.jsonl"): trace, os.path.join("s", "a_b", "with-run1.jsonl"): first,
-            os.path.join("s", "c", "with-run1.jsonl"): trace, os.path.join("s", "c", "with-run10.jsonl"): trace, os.path.join("_unnamed", "with-run1.jsonl"): trace}
+            os.path.join("s", "c", "with-run1.jsonl"): trace, os.path.join("s", "c", "with-run10.jsonl"): trace, os.path.join("_unnamed", "with-run1.jsonl"): trace,
+            os.path.join("s", "arm", ".._.._escaped-run1.jsonl"): trace}
     got = run(tmp, doc)
     if got != sorted(want):
         fail(f"copied {got}, not {sorted(want)}")
@@ -740,7 +743,7 @@ with tempfile.TemporaryDirectory() as tmp:
         with open(os.path.join(tmp, "traces", target), "rb") as a, open(want[target], "rb") as b:
             if a.read() != b.read():
                 fail(f"{target} does not hold the bytes of {want[target]}")
-    if MARKER in run.out:
+    if MARKER in run.out or ARM in run.out:
         fail("printed a value it read from the result into the public job log")
 if not failed:
     print(f"scripts/eval-traces.py copies only the traces it must, byte for byte, prints no value it read but a sanitized target, and never fails or hangs, on {len(UNREADABLE) + 1} fixed results")
