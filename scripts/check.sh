@@ -692,6 +692,7 @@ for doc in UNREADABLE:
         if run(tmp, doc):
             fail(f"copied a trace from {doc!r}")
 with tempfile.TemporaryDirectory() as tmp:
+    tmp = os.path.realpath(tmp)  # macOS: $TMPDIR lies under the /var symlink
     real = os.path.join(tmp, "real")
     os.mkdir(real)
     trace = os.path.join(real, "trace.jsonl")
