@@ -8,8 +8,10 @@ Usage: eval-traces.py <result.json> <destination directory>
 with the runner. This copies each one to <destination>/<case>/<arm>-run<N>.jsonl,
 with one directory per `/`-separated part of the case name and every part
 reduced to A-Z a-z 0-9 . _ -. It skips a trace whose path holds a symlink, opens
-the file without following one, and copies only a regular file. A name that two
-cases reduce to the same target keeps the first trace and warns about the rest.
+the file without following one or waiting on it, and copies only a regular
+file. A name that two cases reduce to the same target keeps the first trace and
+warns about the rest. A warning names an error's type and reason, never the
+content it read.
 
 Anything it cannot copy, or a result it cannot read, is a warning, never a
 failure: it always exits 0, so the traces never decide whether a run passed.
@@ -26,6 +28,14 @@ def warn(message):
     print(f"::warning::{message}")
 
 
+def why(error):
+    """An error's type and reason, never its repr: a decode error's repr holds
+    every byte it was given, and a warning lands in the public job log."""
+    if isinstance(error, UnicodeDecodeError):
+        return f"UnicodeDecodeError: {error.reason} at byte {error.start}"
+    return f"{type(error).__name__}: {error}".replace("\n", " ")
+
+
 def part(text):
     text = re.sub(r"[^A-Za-z0-9._-]+", "_", text)
     return text if text.strip(".") else "_" + text
@@ -35,9 +45,14 @@ def copy(source, target):
     absolute = os.path.abspath(source)
     if os.path.realpath(os.path.dirname(absolute)) != os.path.dirname(absolute):
         raise OSError("its directory is reached through a symlink")
-    with os.fdopen(os.open(absolute, os.O_RDONLY | os.O_NOFOLLOW), "rb") as src:
+    with os.fdopen(os.open(absolute, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as src:
         if not stat.S_ISREG(os.fstat(src.fileno()).st_mode):
             raise OSError("not a regular file")
+        # A directory swapped for a symlink after the check above would still
+        # be followed by the open: where /proc says what was opened, compare.
+        opened = f"/proc/self/fd/{src.fileno()}"
+        if os.path.isdir("/proc/self/fd") and os.readlink(opened) != absolute:
+            raise OSError("opened through a symlink")
         os.makedirs(os.path.dirname(target), exist_ok=True)
         with open(target, "xb") as dst:
             shutil.copyfileobj(src, dst)
@@ -50,7 +65,7 @@ def collect(path, dest):
         if not isinstance(doc, dict):
             raise ValueError("not a JSON object")
     except (OSError, ValueError) as e:
-        warn(f"no traces collected: {path} is unreadable ({e!r})")
+        warn(f"no traces collected: {path} is unreadable ({why(e)})")
         return
     cases = doc.get("cases") if isinstance(doc.get("cases"), list) else []
     copied = 0
@@ -71,7 +86,7 @@ def collect(path, dest):
                 try:
                     copy(trace, target)
                 except OSError as e:
-                    warn(f"{where}: trace {trace!r} not copied ({e!r})")
+                    warn(f"{where}: trace {trace!r} not copied ({why(e)})")
                     continue
                 copied += 1
     print(f"Copied {copied} run traces to {dest}/.")
@@ -81,7 +96,7 @@ def main():
     try:
         collect(sys.argv[1], sys.argv[2])
     except Exception as e:  # noqa: BLE001 - a trace never fails the job
-        warn(f"trace collection stopped: {e!r}")
+        warn(f"trace collection stopped: {type(e).__name__}")
     return 0
 
 

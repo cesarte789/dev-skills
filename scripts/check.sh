@@ -700,9 +700,10 @@ with tempfile.TemporaryDirectory() as tmp:
         f.write("{}\n")
     os.symlink(trace, os.path.join(tmp, "file-link.jsonl"))
     os.symlink(real, os.path.join(tmp, "dir-link"))
+    os.mkfifo(os.path.join(tmp, "fifo.jsonl"))
     runs = [{"tracePath": trace}, {"tracePath": os.path.join(tmp, "file-link.jsonl")},
             {"tracePath": os.path.join(tmp, "dir-link", "trace.jsonl")}, {"tracePath": real},
-            {"tracePath": os.path.join(tmp, "missing.jsonl")}, {}]
+            {"tracePath": os.path.join(tmp, "missing.jsonl")}, {"tracePath": os.path.join(tmp, "fifo.jsonl")}, {}]
     doc = {"cases": [{"name": "s/c", "arms": {"with": runs}},
                      {"name": "s/a b", "arms": {"with": [{"tracePath": trace}]}},
                      {"name": "s/a_b", "arms": {"with": [{"tracePath": trace}]}},
