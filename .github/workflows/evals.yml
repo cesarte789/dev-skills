@@ -23,6 +23,11 @@ on:
         required: true
         default: "10"
         type: string
+      upload_traces:
+        description: Add each run's transcript to the eval-results artifact, which anyone can download on a public repo. The key check finds the API key only written out whole.
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -61,6 +66,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CASE: ${{ inputs.case }}
           MAX_COST_USD: ${{ inputs.max_cost_usd }}
+          UPLOAD_TRACES: ${{ inputs.upload_traces }}
         # Exit 1: a case scored below the threshold (1.0 by default), or a case
         # or run failed. Exit 2: the cost ceiling or a rejected key stopped the
         # run early. `started` tells the summary that a step killed before it
@@ -69,49 +75,19 @@ jobs:
           mkdir -p evals/results
           echo "started=true" >> "$GITHUB_OUTPUT"
           code=0
-          claude plugin eval . --case "$CASE" --scaffold --trust-plugin --allow-tools Bash --ablation none --no-publish --max-cost-usd "$MAX_COST_USD" --concurrency 3 --json evals/results/result.json || code=$?
+          keep=()
+          if [ "$UPLOAD_TRACES" = true ]; then keep=(--keep-temp); fi
+          claude plugin eval . --case "$CASE" --scaffold --trust-plugin --allow-tools Bash --ablation none --no-publish --max-cost-usd "$MAX_COST_USD" --concurrency 3 "${keep[@]}" --json evals/results/result.json || code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
           exit "$code"
       - name: Collect the run traces
-        if: always()
-        # Each run's transcript is written outside the workspace, at its
-        # tracePath, and goes with the runner. Copy it under evals/results/traces/
-        # so the key check below scans it and the artifact keeps it. A missing
-        # trace is a warning, never a failure.
-        run: |
-          python3 -I - <<'PY'
-          import json, os, re, shutil
-
-          src, dest = "evals/results/result.json", "evals/results/traces"
-
-          def safe(text):
-              text = re.sub(r"[^A-Za-z0-9._-]+", "_", str(text))
-              return text if text.strip(".") else "_" + text
-
-          try:
-              with open(src) as f:
-                  doc = json.load(f)
-          except (OSError, ValueError) as e:
-              print(f"No traces collected: {src} is unreadable ({e!r}).")
-              raise SystemExit(0)
-          copied = 0
-          for case in doc.get("cases") or []:
-              if not isinstance(case, dict):
-                  continue
-              arms = case.get("arms") if isinstance(case.get("arms"), dict) else {}
-              for arm, runs in arms.items():
-                  for i, run in enumerate(runs if isinstance(runs, list) else [], 1):
-                      path = run.get("tracePath") if isinstance(run, dict) else None
-                      where = f"{case.get('name')!r} {arm!r} run {i}"
-                      if not (isinstance(path, str) and os.path.isfile(path) and not os.path.islink(path)):
-                          print(f"::warning::{where}: no trace file at {path!r}")
-                          continue
-                      target = os.path.join(dest, safe(case.get("name")), f"{safe(arm)}-run{i}.jsonl")
-                      os.makedirs(os.path.dirname(target), exist_ok=True)
-                      shutil.copyfile(path, target)
-                      copied += 1
-          print(f"Copied {copied} run traces to {dest}/.")
-          PY
+        if: always() && inputs.upload_traces
+        # Each run's transcript lies outside the workspace, at its tracePath.
+        # --keep-temp keeps every run's directory instead of deleting it. Copy
+        # each trace under evals/results/traces/ so the key check below scans it
+        # and the artifact keeps it. A trace that is gone is a warning: this step
+        # never fails the job.
+        run: python3 -I scripts/eval-traces.py evals/results/result.json evals/results/traces
       - name: Job summary
         if: always()
         env:
@@ -123,9 +99,10 @@ jobs:
         if: always()
         env:
           KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        # The artifact is public on a public repo, and the results hold the
-        # runs' transcripts. -R follows symlinks, as the upload does. A grep
-        # error fails closed: nothing is uploaded.
+        # The artifact is public on a public repo, and with upload_traces the
+        # results hold the runs' transcripts. This finds the key only written
+        # out whole. -R follows symlinks, as the upload does. A grep error fails
+        # closed: nothing is uploaded.
         run: |
           [ -n "$KEY" ] && [ -d evals/results ] || exit 0
           status=0

@@ -653,6 +653,69 @@ if not failed:
 sys.exit(1 if failed else 0)
 PY
 
+# The evals workflow copies each run's trace into its artifact when asked. The
+# copy must never fail the job, and must take only a regular file reached
+# through no symlink, so that no other file on the runner reaches a public
+# artifact. This pins a fixed set of results; it is not an exhaustive test.
+python3 - <<'PY'
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+failed = False
+
+
+def fail(message):
+    global failed
+    print(f"error: scripts/eval-traces.py {message}", file=sys.stderr)
+    failed = True
+
+
+def run(tmp, doc):
+    path, dest = os.path.join(tmp, "result.json"), os.path.join(tmp, "traces")
+    if doc is not None:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(doc if isinstance(doc, str) else json.dumps(doc))
+    got = subprocess.run([sys.executable, "-I", "scripts/eval-traces.py", path, dest],
+                         stdout=subprocess.DEVNULL).returncode
+    if got != 0:
+        fail(f"exited {got}, not 0, on {doc!r}")
+    return sorted(os.path.relpath(os.path.join(d, f), dest)
+                  for d, _, fs in os.walk(dest) for f in fs)
+
+
+UNREADABLE = (None, "not json", [], {"cases": 3}, {"cases": [{"name": "s/c", "arms": {"with": 1}}]})
+for doc in UNREADABLE:
+    with tempfile.TemporaryDirectory() as tmp:
+        if run(tmp, doc):
+            fail(f"copied a trace from {doc!r}")
+with tempfile.TemporaryDirectory() as tmp:
+    real = os.path.join(tmp, "real")
+    os.mkdir(real)
+    trace = os.path.join(real, "trace.jsonl")
+    with open(trace, "w", encoding="utf-8") as f:
+        f.write("{}\n")
+    os.symlink(trace, os.path.join(tmp, "file-link.jsonl"))
+    os.symlink(real, os.path.join(tmp, "dir-link"))
+    runs = [{"tracePath": trace}, {"tracePath": os.path.join(tmp, "file-link.jsonl")},
+            {"tracePath": os.path.join(tmp, "dir-link", "trace.jsonl")}, {"tracePath": real},
+            {"tracePath": os.path.join(tmp, "missing.jsonl")}, {}]
+    doc = {"cases": [{"name": "s/c", "arms": {"with": runs}},
+                     {"name": "s/a b", "arms": {"with": [{"tracePath": trace}]}},
+                     {"name": "s/a_b", "arms": {"with": [{"tracePath": trace}]}},
+                     {"name": "../x", "arms": {"with": [{"tracePath": trace}]}}]}
+    want = sorted([os.path.join("_..", "x", "with-run1.jsonl"), os.path.join("s", "a_b", "with-run1.jsonl"),
+                   os.path.join("s", "c", "with-run1.jsonl")])
+    got = run(tmp, doc)
+    if got != want:
+        fail(f"copied {got}, not {want}")
+if not failed:
+    print(f"scripts/eval-traces.py copies only the traces it must, and never fails, on {len(UNREADABLE) + 1} fixed results")
+sys.exit(1 if failed else 0)
+PY
+
 base="${1:-}"
 [ -z "$base" ] && exit 0
 if ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
