@@ -37,7 +37,7 @@ claude plugin eval . --case 'review-diff/*' --scaffold --trust-plugin --allow-to
 claude plugin eval . --case 'resolve-issue/*' --scaffold --trust-plugin --allow-tools Bash --ablation none --no-publish
 ```
 
-`--ablation none` skips the default no-plugin baseline arm, which cannot run the skill and would double the cost. Both skills need Bash, for `git` and the `gh` stub. With Bash granted, a run is refused unless Claude Code's sandbox backend is installed (`bubblewrap` and `socat` on Linux). Results land in `evals/results/` (git-ignored). Installs copy `evals/` with the rest of the repo but never load it, so changing it needs no version bump.
+`--ablation none` skips the default no-plugin baseline arm, which cannot run the skill and would double the cost. Both skills need Bash, for `git` and the `gh` stub. With Bash granted, a run is refused unless Claude Code's sandbox backend is installed (`bubblewrap` and `socat` on Linux). It is not refused where the host blocks the user namespace the sandbox nests inside bubblewrap's (Ubuntu's AppArmor, unless `kernel.apparmor_restrict_unprivileged_userns` is 0; Ubuntu 26.04 even then): every Bash call then fails, so every case fails and its sessions are still billed. On Linux, check first, as the `evals` workflow does: `bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net -- unshare --user --map-root-user true` must exit 0. Results land in `evals/results/` (git-ignored). Installs copy `evals/` with the rest of the repo but never load it, so changing it needs no version bump.
 
 ## Writing skills
 

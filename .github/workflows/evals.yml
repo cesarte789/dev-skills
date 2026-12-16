@@ -38,7 +38,9 @@ concurrency:
 
 jobs:
   eval:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where the eval sandbox could not
+    # create the nested user namespace it needs, so every Bash call failed.
+    runs-on: ubuntu-24.04
     environment: evals
     timeout-minutes: 180
     steps:
@@ -63,6 +65,16 @@ jobs:
           sudo apt-get install -y bubblewrap socat
           if sudo sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: Check the sandbox can start
+        # The sandbox nests a user namespace inside bubblewrap's, which also
+        # unshares the pid and network namespaces. Where the runner forbids
+        # that, every Bash call in every run fails at once, and each case bills
+        # its sessions for nothing: stop here instead.
+        run: |
+          if ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net -- unshare --user --map-root-user true; then
+            echo "::error::The runner cannot start the eval sandbox (a user namespace nested in bubblewrap's), so no case was run."
+            exit 1
           fi
       - name: claude plugin eval
         id: eval
