@@ -38,7 +38,9 @@ concurrency:
 
 jobs:
   eval:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where the eval sandbox could not
+    # create the nested user namespace it needs, so every Bash call failed.
+    runs-on: ubuntu-24.04
     environment: evals
     timeout-minutes: 180
     steps:
@@ -55,14 +57,25 @@ jobs:
           python-version: "3.12"
       - run: npm install -g @anthropic-ai/claude-code && pip install pyyaml
       - name: Install the sandbox backend
-        # --allow-tools Bash refuses to run without it. Ubuntu 24.04's AppArmor
-        # blocks the unprivileged user namespaces bubblewrap needs; the sysctl
-        # is absent on older images, where nothing blocks them.
+        # --allow-tools Bash refuses to run without it. Ubuntu's AppArmor blocks
+        # the unprivileged user namespaces bubblewrap needs; each sysctl is
+        # absent on images that do not have that restriction.
         run: |
           sudo apt-get update
           sudo apt-get install -y bubblewrap socat
-          if sudo sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          for knob in kernel.apparmor_restrict_unprivileged_userns kernel.apparmor_restrict_unprivileged_unconfined; do
+            if sudo sysctl -n "$knob" >/dev/null 2>&1; then
+              sudo sysctl -w "$knob=0"
+            fi
+          done
+      - name: Check the sandbox can start
+        # The sandbox nests a user namespace inside bubblewrap's. Where the
+        # runner forbids that, every Bash call in every run fails at once, and
+        # each case bills its sessions for nothing: stop here instead.
+        run: |
+          if ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user -- unshare --user --map-root-user true; then
+            echo "::error::The runner cannot start the eval sandbox (a user namespace nested in bubblewrap's), so no case was run."
+            exit 1
           fi
       - name: claude plugin eval
         id: eval
