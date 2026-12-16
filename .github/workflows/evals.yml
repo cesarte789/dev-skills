@@ -38,9 +38,11 @@ concurrency:
 
 jobs:
   eval:
-    # Pinned: ubuntu-latest moved to 26.04, where the eval sandbox could not
-    # create the nested user namespace it needs, so every Bash call failed.
-    runs-on: ubuntu-24.04
+    # macOS, pinned. On GitHub's Ubuntu runners the eval sandbox either could
+    # not start (26.04) or left the case workspace's .git read-only (24.04), so
+    # every case whose skill fetches or makes a branch stopped at once; the same
+    # cases pass on macOS, whose sandbox (sandbox-exec) is built in.
+    runs-on: macos-15
     environment: evals
     timeout-minutes: 180
     steps:
@@ -56,24 +58,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: npm install -g @anthropic-ai/claude-code && pip install pyyaml
-      - name: Install the sandbox backend
-        # --allow-tools Bash refuses to run without it. Ubuntu 24.04's AppArmor
-        # blocks the unprivileged user namespaces bubblewrap needs; the sysctl
-        # is absent on older images, where nothing blocks them.
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y bubblewrap socat
-          if sudo sysctl -n kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
-            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          fi
       - name: Check the sandbox can start
-        # The sandbox nests a user namespace inside bubblewrap's, which also
-        # unshares the pid and network namespaces. Where the runner forbids
-        # that, every Bash call in every run fails at once, and each case bills
-        # its sessions for nothing: stop here instead.
+        # --allow-tools Bash refuses to run without a sandbox backend; macOS's is
+        # sandbox-exec. If it cannot start a process, every Bash call in every
+        # run fails at once and each case bills its sessions for nothing: stop
+        # here instead.
         run: |
-          if ! bwrap --ro-bind / / --dev /dev --proc /proc --unshare-user --unshare-pid --unshare-net -- unshare --user --map-root-user true; then
-            echo "::error::The runner cannot start the eval sandbox (a user namespace nested in bubblewrap's), so no case was run."
+          if ! sandbox-exec -p '(version 1)(allow default)' /usr/bin/true; then
+            echo "::error::The runner cannot start the eval sandbox (sandbox-exec), so no case was run."
             exit 1
           fi
       - name: claude plugin eval
