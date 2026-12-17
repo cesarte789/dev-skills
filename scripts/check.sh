@@ -226,10 +226,10 @@ import sys
 # on the ALLOWED list below, three flags included. None on that list takes a
 # value, so none can swallow the option after it. The command is either a
 # whole line (blanks around it only, the line before not continued onto it by
-# a backslash) or a whole code span (a backtick right before git and right
-# after the last option, a blank, ( or line start before the first, a blank,
-# line end or . , ; : ) after the second, and an even number of backticks
-# before it in its paragraph, fence marks apart).
+# a backslash) or the one code span of its line (a backtick right before git
+# and right after the last option, a blank, ( or line start before the first,
+# a blank, line end or . , ; : ) after the second, and no other backtick on
+# the line).
 # The one exemption is a --cached or --staged that another git subcommand
 # takes (git rm --cached), written in one of the same two shapes with plain
 # words only.
@@ -277,8 +277,9 @@ def check(text):
     def found(patterns):
         for pattern in patterns:
             for match in pattern.finditer(text):
-                paragraph = text[text.rfind("\n\n", 0, match.start()) + 1:match.start()]
-                if not match.group(0).startswith("`") or re.sub(r"`{3,}", "", paragraph).count("`") % 2 == 0:
+                start = text.rfind("\n", 0, match.start()) + 1
+                end = text.find("\n", match.end())
+                if not match.group(0).startswith("`") or text[start:end if end >= 0 else len(text)].count("`") == 2:
                     yield match
 
     covered = {}
@@ -310,8 +311,8 @@ def check(text):
         options = covered.get(staged.start())
         if options is None:
             errors.append((line(staged.start()), "not written as git diff followed directly by long "
-                           "options this check lists as taking no value, alone on its line or alone in "
-                           "a code span" + TAIL))
+                           "options this check lists as taking no value, alone on its line or as the one "
+                           "code span of its line" + TAIL))
             continue
         missing = [flag for flag in NEEDED if flag not in options]
         if missing:
@@ -337,7 +338,10 @@ FORMS = [
     (True, f"```bash\n`:`git diff --cached {F}`:` -- sub\n```\n"),
     (True, f"Run `cd sub; `git diff --cached {F}` -- sub`.\n"),
     (True, "```bash\ngit rm --cached'';git diff --cach''ed\n```\n"),
-    (False, "The `git diff` above; then `git rm --cached x`. Never pass `--relative` there.\n"),
+    (False, "The `git diff` above; then\n`git rm --cached x`.\nNever pass `--relative` there.\n"),
+    (True, f"```bash\n`:\n\n`git diff --cached {F}`:` -- sub\n```\n"),
+    (True, f"Run `` `git diff --cached {F}` -- sub `` first.\n"),
+    (True, f"A stray ` here.\n \nRun `cd sub; `git diff --cached {F}` -- sub`.\n"),
     (False, f"- **staged changes**: with `x` done,\n  `git diff --cached --quiet {F}`.\n"),
     (False, "Never pass --rel\\ative; `--relative` either.\n"),
     (True, "```bash\ngit diff --cached\n```\n"),
@@ -400,7 +404,7 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
         print(f"error: {path}:{line}: staged diff {why}", file=sys.stderr)
         failed = True
 if not failed:
-    print(f"every staged diff turns off the git settings that could hide a change, in {checked} commands")
+    print(f"every staged diff turns off the git settings that could hide a change, at {checked} --cached or --staged")
 sys.exit(1 if failed else 0)
 PY
 
