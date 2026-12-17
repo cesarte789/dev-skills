@@ -489,7 +489,8 @@ to the head it reviewed, never forcing a merge GitHub refuses.
 
 In stop-before-merge mode, skip this stage and end `ready`.
 
-After `default branch not synced: …`, sync here
+`polish-pr` ends on `<default>` synced to the merge. After
+`default branch not synced: …`, sync here
 (`git checkout '<default>' && git pull --ff-only`); if that fails too, the
 outcome is `stopped`, naming the failure, and nothing below runs. Confirm the
 issue went to closed; if it is still open, the outcome is `stopped`, and the
@@ -616,13 +617,14 @@ branch on this name alone:
   open, uncommitted edits included.
 
 Then the details: whether GitHub enforced CI on the default branch or the run
-merged on observed green CI only (Stage 0); the issue URL; the vetting verdict and its
-evidence; any Stage 1b rewrite or split; each open question Stage 1d settled
-(by the user, or on a recommendation with its evidence) or left open, and any
-`needs-answer` label added, removed or failing to remove; Stage 1c's verdict
-and comment URL, or why it was skipped, and what a *narrow it* verdict cut; the
-PR URL and polish iterations; the final test/build status; each guard PR
-`compound` opened with its state (merged, or left open and why), or why none, and its **Plugin suggestions**
-verbatim; on a rejection, Stage 6's file and PR URL, or why nothing was
-anchored; and anything left open. On the merge path, end on `<default>` as Stage 4 says; in
-stop-before-merge mode, end as Arguments says.
+merged on observed green CI only (Stage 0); the issue URL; the vetting verdict
+and its evidence; whether Stage 1b rewrote the issue before implementing it (and
+the sub-issues if it split); each open question Stage 1d settled (by the user,
+or on a recommendation with its evidence) or left open, and any `needs-answer`
+label added, removed or failing to remove; Stage 1c's verdict and comment URL,
+or why it was skipped, and what a *narrow it* verdict cut; the PR URL and polish
+iterations; the final test/build status; each guard PR `compound` opened with
+its state (merged, or left open and why), or why none, and its **Plugin
+suggestions** verbatim; on a rejection, Stage 6's file and PR URL, or why
+nothing was anchored; and anything left open. On the merge path, end on
+`<default>` as Stage 4 says; in stop-before-merge mode, end as Arguments says.
