@@ -348,8 +348,8 @@ round folded is in the body already and is never passed again.
       run of tildes in its text (the template shows four), at the top level of
       the posted text (in no list or quote, indented at most three spaces),
       where GitHub notifies no `@` mention, links no issue and acts on no
-      closing keyword. Anything else the issue can steer that lands on GitHub
-      goes in one too:
+      closing keyword. Anything below that the issue can steer and that lands on
+      GitHub goes in one too:
 
       ```bash
       gh issue comment <N> --body-file - <<'QUESTIONS'
