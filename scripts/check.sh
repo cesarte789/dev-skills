@@ -559,9 +559,9 @@ for path in sorted(glob.glob("evals/*/*/scaffold.sh")):
         carriers.add(path)
         suites[path.split("/")[1]]  # the suite carries a stub
     writes = re.search(r"""(?:>>?|\b(?:cp|mv|ln|install|tee|sed|perl)\b[^\n]*?)\s*['"]?[^\s'"]*bin/gh(?![\w.-])""",
-                       stub.sub("", text))  # any write beside the one heredoc
+                       stub.sub("", text))  # a redirect into bin/gh, or a command that may write it, beside the heredoc
     if len(found) > 1 or writes:
-        print(f"error: {path}: writes bin/gh other than in one cat > bin/gh <<'GH_STUB' heredoc", file=sys.stderr)
+        print(f"error: {path}: redirects into bin/gh or names it in a cp, mv, ln, install, tee, sed or perl command outside one cat > bin/gh <<'GH_STUB' heredoc", file=sys.stderr)
         failed = True
     elif found:
         suites[path.split("/")[1]][path] = found[0]
