@@ -421,17 +421,18 @@ or a run of this skill removes the label.
 
 Validity is not worth, and everything after this stage builds. Run it after
 Stages 1b and 1d, never before, and only when the issue would **grow the
-system** permanently: a new table or migration, endpoint, module, route or tab,
-skill or workflow, or dependency, or a feature bolted beside an existing one
-rather than deepening it. **Skip it otherwise**, saying so in the report: a bug
-fix, correction, simplification, removal, doc update or test has already paid
-for itself. When in doubt about a middle case, run it.
+system**, which is where the cost is permanent: a new table or migration,
+endpoint, module, route or tab, skill or workflow, or dependency, or a feature
+bolted beside an existing one rather than deepening it. **Skip it otherwise**,
+saying so in the report: a bug fix, correction, simplification, removal, doc
+update or test has already paid for itself. When in doubt about a middle case,
+run it.
 
 Run the **evaluate-issue** skill on the issue number:
 
 - **Build it** — Stage 2, with the smallest honest version it names.
-- **Narrow it** — Stage 2, building **only** the narrowed scope, and say so in
-  the PR body.
+- **Narrow it** — Stage 2, building **only** the narrowed scope it names, not
+  the issue as written. Say in the PR body what was asked and what landed.
 - **Decline it** — **Stage 5**. Its comment is already on the issue: add only
   what your own vetting adds, then close.
 - **No verdict** (it stopped on an unavailable operation or a `dev-skills-ops`
