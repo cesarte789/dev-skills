@@ -227,9 +227,12 @@ import sys
 # value, so none can swallow the option after it. The command is either a
 # whole line (blanks around it only, the line before not continued onto it by
 # a backslash) or a whole code span (a backtick right before git and right
-# after the last option).
+# after the last option, a blank, ( or line start before the first, a blank,
+# line end or . , ; : ) after the second, and an even number of backticks
+# before it in its paragraph, fence marks apart).
 # The one exemption is a --cached or --staged that another git subcommand
-# written just as plainly takes (git rm --cached).
+# takes (git rm --cached), written in one of the same two shapes with plain
+# words only.
 # A word that holds --cached or --staged only once its quotes and backslashes
 # are taken out, or once it is joined across a backslash at a line end, fails
 # in any file. In a file that holds a staged diff, a flag that undoes one of
@@ -240,12 +243,19 @@ import sys
 # diff-index and diff-files are separate commands this check does not cover.
 STAGED = re.compile(r"(?<![\w-])--(?:cached|staged)(?![\w-])")
 OPTIONS = r"((?:[ \t]+--[a-z][a-z0-9=-]*)+)"
-ACCEPTED = (
-    re.compile(r"(?<!\\\n)^[ \t]*git[ \t]+diff" + OPTIONS + r"[ \t]*$", re.M),
-    re.compile(r"`git[ \t]+diff" + OPTIONS + r"`"),
-)
-OTHER = re.compile(r"(?<![\w.-])git[ \t]+(?!diff[ \t])[a-z][a-z-]*"
-                   r"(?:[ \t]+(?!diff[ \t])[A-Za-z0-9=._/-]+)*?[ \t]+(--(?:cached|staged))(?![\w=-])")
+PLAIN = r"(?:[ \t]+(?!diff[ \t])[A-Za-z0-9=._/-]+)*"
+
+
+def shapes(command):
+    """Return the two patterns for command alone on its line and alone in a code span."""
+    return (
+        re.compile(r"(?<!\\\n)^[ \t]*" + command + r"[ \t]*$", re.M),
+        re.compile(r"(?<![^\s(])`" + command + r"`(?=[\s.,;:)]|$)", re.M),
+    )
+
+
+ACCEPTED = shapes(r"git[ \t]+diff" + OPTIONS)
+OTHER = shapes(r"git[ \t]+(?!diff[ \t])[a-z][a-z-]*" + PLAIN + r"?[ \t]+(--(?:cached|staged))" + PLAIN)
 NEEDED = ("--no-relative", "--no-ext-diff", "--ignore-submodules=none")
 ALLOWED = set(NEEDED) | {
     "--cached", "--staged", "--quiet", "--exit-code", "--name-only", "--name-status",
@@ -260,18 +270,24 @@ TAIL = "; a git setting could hide a staged change from it"
 
 
 def check(text):
-    """Return (errors, count): one (line, reason) per bad staged diff in text, and how many it read."""
+    """Return (errors, count): a (line, reason) per fault in text, and how many staged words it read."""
     def line(position):
         return text.count("\n", 0, position) + 1
 
+    def found(patterns):
+        for pattern in patterns:
+            for match in pattern.finditer(text):
+                paragraph = text[text.rfind("\n\n", 0, match.start()) + 1:match.start()]
+                if not match.group(0).startswith("`") or re.sub(r"`{3,}", "", paragraph).count("`") % 2 == 0:
+                    yield match
+
     covered = {}
-    for pattern in ACCEPTED:
-        for match in pattern.finditer(text):
-            options = match.group(1).split()
-            if set(options) <= ALLOWED:
-                for staged in STAGED.finditer(text, match.start(1), match.end(1)):
-                    covered[staged.start()] = options
-    exempt = {match.start(1) for match in OTHER.finditer(text)}
+    for match in found(ACCEPTED):
+        options = match.group(1).split()
+        if set(options) <= ALLOWED:
+            for staged in STAGED.finditer(text, match.start(1), match.end(1)):
+                covered[staged.start()] = options
+    exempt = {match.start(1) for match in found(OTHER)}
     errors = []
     count = 0
     # Word by word, so that one written --cached cannot stand in for a hidden
@@ -281,10 +297,10 @@ def check(text):
         bare = QUOTING.sub("", CONTINUED.sub("", word.group(0)))
         if bare == word.group(0):
             continue
-        if STAGED.search(bare):
+        if len(STAGED.findall(bare)) > len(STAGED.findall(word.group(0))):
             count += 1
-            errors.append((line(word.start()), "spelled with quotes or backslashes inside or against "
-                           "--cached or --staged, or across a line end" + TAIL))
+            errors.append((line(word.start()), "in a word that holds --cached or --staged only once its "
+                           "quotes, backslashes or line end are taken out" + TAIL))
         undone += [(word.start(), undo.group(0) + " (spelled with quotes, backslashes or a line end in it)")
                    for undo in UNDOES.finditer(bare) if undo.group(0) not in word.group(0)]
     for staged in STAGED.finditer(text):
@@ -315,8 +331,14 @@ FORMS = [
     (False, f"```bash\ngit diff --cached --quiet {F}\n```\n"),
     (False, f"```bash\ngit status\n\n  git diff --staged {F} --name-status\n```\n"),
     (False, f"Run `git diff --cached {F}` first.\n"),
-    (False, "```bash\ngit rm --cached -- 'a'\ngit diff 'refs/heads/x'\n```\n"),
+    (False, "```bash\ngit rm --cached -- a\ngit diff 'refs/heads/x'\n```\n"),
+    (True, "```bash\ngit diff --src-prefix git main --cached --relative\n```\n"),
+    (True, "```bash\ngit diff \\\ngit rm --cached\n```\n"),
+    (True, f"```bash\n`:`git diff --cached {F}`:` -- sub\n```\n"),
+    (True, f"Run `cd sub; `git diff --cached {F}` -- sub`.\n"),
+    (True, "```bash\ngit rm --cached'';git diff --cach''ed\n```\n"),
     (False, "The `git diff` above; then `git rm --cached x`. Never pass `--relative` there.\n"),
+    (False, f"- **staged changes**: with `x` done,\n  `git diff --cached --quiet {F}`.\n"),
     (False, "Never pass --rel\\ative; `--relative` either.\n"),
     (True, "```bash\ngit diff --cached\n```\n"),
     (True, "```bash\ngit diff --staged --no-relative --no-ext-diff\n```\n"),
