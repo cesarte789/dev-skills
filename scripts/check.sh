@@ -228,8 +228,10 @@ import sys
 # whole line (blanks around it only, the line before not continued onto it by
 # a backslash) or the one code span of its line (a backtick right before git
 # and right after the last option, a blank, ( or line start before the first,
-# a blank, line end or . , ; : ) after the second, and no other backtick on
-# the line).
+# a blank, line end or . , ; : ) after the second, no other backtick on the
+# line, and before it in the file an even number of single backticks and an
+# even number of double ones, runs of three or more apart, so that no span or
+# substitution opened earlier is still open).
 # The one exemption is a --cached or --staged that another git subcommand
 # takes (git rm --cached), written in one of the same two shapes with plain
 # words only.
@@ -277,9 +279,14 @@ def check(text):
     def found(patterns):
         for pattern in patterns:
             for match in pattern.finditer(text):
+                if not match.group(0).startswith("`"):
+                    yield match
+                    continue
                 start = text.rfind("\n", 0, match.start()) + 1
                 end = text.find("\n", match.end())
-                if not match.group(0).startswith("`") or text[start:end if end >= 0 else len(text)].count("`") == 2:
+                runs = [len(run) for run in re.findall(r"`+", text[:match.start()])]
+                if (text[start:end if end >= 0 else len(text)].count("`") == 2
+                        and runs.count(1) % 2 == 0 and runs.count(2) % 2 == 0):
                     yield match
 
     covered = {}
@@ -341,6 +348,10 @@ FORMS = [
     (False, "The `git diff` above; then\n`git rm --cached x`.\nNever pass `--relative` there.\n"),
     (True, f"```bash\n`:\n\n`git diff --cached {F}`:` -- sub\n```\n"),
     (True, f"Run `` `git diff --cached {F}` -- sub `` first.\n"),
+    (True, f"```bash\n`:\n `git diff --cached {F}`:\n ` -- sub\n```\n"),
+    (True, f"```bash\n`:\n`git diff --cached {F}`\n:` -- sub\n```\n"),
+    (True, f"Run `cd sub;\n`git diff --cached {F}`\n-- sub` first.\n"),
+    (True, f"Run ``x\n`git diff --cached {F}`\ny`` now.\n"),
     (True, f"A stray ` here.\n \nRun `cd sub; `git diff --cached {F}` -- sub`.\n"),
     (False, f"- **staged changes**: with `x` done,\n  `git diff --cached --quiet {F}`.\n"),
     (False, "Never pass --rel\\ative; `--relative` either.\n"),
