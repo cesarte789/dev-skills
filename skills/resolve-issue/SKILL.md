@@ -553,11 +553,11 @@ function, branch, missing call or constant; if several places invite it, the
 real decision point only, leaving the others alone), or, for a decline, where
 someone would start building it. The comment stands alone, in the file's comment
 language and style, with no issue number, URL, "rejected", "as discussed", date
-or name. In two to four lines, never a new file, it states the decision, the
-reason, **and the alternative not taken** (e.g. "Sorted here rather than in the
-query: the result set is capped at 200, and the index the DB would need costs
-more on every write than this sort costs on read."), plus the condition that
-would flip it, if any; never what the code does.
+or person's name. In two to four lines, never a new file, it states the
+decision, the reason, **and the alternative not taken** (e.g. "Sorted here
+rather than in the query: the result set is capped at 200, and the index the DB
+would need costs more on every write than this sort costs on read."), plus the
+condition that would flip it, if any; never what the code does.
 
 **Land it** as a comment-only PR — no change escapes a PR:
 
