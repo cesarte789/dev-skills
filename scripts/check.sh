@@ -212,24 +212,75 @@ PY
 # diff.relative (a change outside the current directory), submodule.<name>.ignore
 # (a submodule change, set by a file the repo commits) and an external diff
 # program. So every staged diff in a skill carries the three flags that turn
-# those settings off.
+# those settings off, and none that turns one back on.
 python3 - <<'PY'
 import glob
 import re
 import sys
 
-STAGED = re.compile(r"git\s+diff\b[^`\n]*?--(?:cached|staged)\b[^`\n]*")
-FLAGS = ("--no-relative", "--no-ext-diff", "--ignore-submodules=none")
+# A command is read whole, as the shell would run it: a shell fence line by
+# line with backslash continuations joined, an inline code span as one line
+# even when the prose wraps it. Each is then split on ; & | and cut at a
+# comment, so the flags of one command never count for another.
+FENCE = re.compile(r"^[ \t>]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t>]*\1[ \t]*$", re.M | re.S)
+SPAN = re.compile(r"`([^`]+)`")
+SEPARATOR = re.compile(r"&&|\|\||[;|&]")
+# git, any global options (-C <dir>, --no-pager, -c name=value), then diff
+# itself: not diff-index or diff-files, which read none of these settings.
+OPTIONS = r"(?:\s+(?:-[A-Za-z]\s+\S+|--[\w-]+(?:=\S+|\s+[^\s-]\S*)?))*"
+DIFF = re.compile(r"(?:^|[\s(])git" + OPTIONS + r"\s+diff(?![\w-])(.*)$", re.S)
+NEEDED = ("--no-relative", "--no-ext-diff", "--ignore-submodules=none")
+UNDOES = re.compile(r"--relative(?:=.*)?|--ext-diff|--ignore-submodules(?:=(?!none$).*)?")
+
+
+def units(text):
+    """Yield (line number, command text) for each fence line and code span."""
+    fenced = []
+    for fence in FENCE.finditer(text):
+        fenced.append(fence.span())
+        first = text.count("\n", 0, fence.start(2)) + 1
+        joined, start = "", None
+        for offset, line in enumerate(fence.group(2).split("\n")):
+            start = first + offset if start is None else start
+            if line.endswith("\\"):
+                joined += line[:-1] + " "
+                continue
+            yield start, joined + line
+            joined, start = "", None
+        if joined:
+            yield start, joined
+    # Outside the fences, pair backticks within one paragraph only, so a stray
+    # backtick cannot shift every span after it.
+    prose = list(text)
+    for a, b in fenced:
+        prose[a:b] = [c if c == "\n" else " " for c in prose[a:b]]
+    for paragraph in re.finditer(r"(?:[^\n]*\S[^\n]*\n?)+", "".join(prose)):
+        for span in SPAN.finditer(paragraph.group(0)):
+            start = paragraph.start() + span.start()
+            yield text.count("\n", 0, start) + 1, " ".join(span.group(1).split())
+
 
 failed = False
 checked = 0
 for path in sorted(glob.glob("skills/*/SKILL.md")):
-    for number, line in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
-        for match in STAGED.finditer(line):
+    for number, unit in units(open(path, encoding="utf-8").read()):
+        for command in SEPARATOR.split(re.sub(r"(?:^|\s)#.*$", "", unit)):
+            match = DIFF.search(command)
+            if not match:
+                continue
+            args = match.group(1).split()
+            if "--" in args:
+                args = args[:args.index("--")]
+            if "--cached" not in args and "--staged" not in args:
+                continue
             checked += 1
-            missing = [flag for flag in FLAGS if flag not in match.group(0).split()]
-            if missing:
-                print(f"error: {path}:{number}: staged diff without {' '.join(missing)}; "
+            missing = [flag for flag in NEEDED if flag not in args]
+            undone = [arg for arg in args if UNDOES.fullmatch(arg)]
+            if missing or undone:
+                why = "; ".join(part for part in (
+                    "without " + " ".join(missing) if missing else "",
+                    "with " + " ".join(undone) if undone else "") if part)
+                print(f"error: {path}:{number}: staged diff {why}; "
                       "a git setting could hide a staged change from it", file=sys.stderr)
                 failed = True
 if not failed:
