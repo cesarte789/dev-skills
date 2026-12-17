@@ -230,10 +230,11 @@ import sys
 # after the last option).
 # The one exemption is a --cached or --staged that another git subcommand
 # written just as plainly takes (git rm --cached).
-# In a file that holds a staged diff, these fail too, wherever they stand:
-# - a flag that undoes one of the three;
-# - a word that, with its quotes and backslashes taken out, or joined across a
-#   backslash at a line end, holds --cached, --staged or an undoing flag.
+# A word that holds --cached or --staged only once its quotes and backslashes
+# are taken out, or once it is joined across a backslash at a line end, fails
+# in any file. In a file that holds a staged diff, a flag that undoes one of
+# the three fails too, wherever it stands and whether or not it is spelled
+# that way.
 # A word the shell builds by expansion (a variable, braces, an alias, $'…') is
 # beyond any reading of the text, and this check does not claim it.
 # diff-index and diff-files are separate commands this check does not cover.
@@ -275,12 +276,17 @@ def check(text):
     count = 0
     # Word by word, so that one written --cached cannot stand in for a hidden
     # one. A word here runs across a backslash at a line end, as in the shell.
-    for word in re.finditer(r"(?:\\\n[ \t>]*|[^\s`])+", text):
+    undone = [(undo.start(), undo.group(0)) for undo in UNDOES.finditer(text)]
+    for word in re.finditer(r"(?:" + CONTINUED.pattern + r"|[^\s`])+", text):
         bare = QUOTING.sub("", CONTINUED.sub("", word.group(0)))
-        if bare != word.group(0) and (STAGED.search(bare) or UNDOES.search(bare)):
+        if bare == word.group(0):
+            continue
+        if STAGED.search(bare):
             count += 1
-            errors.append((line(word.start()), "or an undoing flag spelled with quotes or backslashes "
-                           "inside or against the word, or across a line end" + TAIL))
+            errors.append((line(word.start()), "spelled with quotes or backslashes inside or against "
+                           "--cached or --staged, or across a line end" + TAIL))
+        undone += [(word.start(), undo.group(0) + " (spelled with quotes, backslashes or a line end in it)")
+                   for undo in UNDOES.finditer(bare) if undo.group(0) not in word.group(0)]
     for staged in STAGED.finditer(text):
         if staged.start() in exempt:
             continue
@@ -296,8 +302,8 @@ def check(text):
             errors.append((line(staged.start()), "without " + " ".join(missing)
                            + " among the long options that follow diff directly" + TAIL))
     if count:
-        for undo in UNDOES.finditer(text):
-            errors.append((line(undo.start()), "in a file that also holds " + undo.group(0)
+        for position, flag in sorted(undone):
+            errors.append((line(position), "in a file that also holds " + flag
                            + ", which undoes one of its flags" + TAIL))
     return errors, count
 
@@ -311,6 +317,7 @@ FORMS = [
     (False, f"Run `git diff --cached {F}` first.\n"),
     (False, "```bash\ngit rm --cached -- 'a'\ngit diff 'refs/heads/x'\n```\n"),
     (False, "The `git diff` above; then `git rm --cached x`. Never pass `--relative` there.\n"),
+    (False, "Never pass --rel\\ative; `--relative` either.\n"),
     (True, "```bash\ngit diff --cached\n```\n"),
     (True, "```bash\ngit diff --staged --no-relative --no-ext-diff\n```\n"),
     (True, "Run `git diff` with `--cached`.\n"),
