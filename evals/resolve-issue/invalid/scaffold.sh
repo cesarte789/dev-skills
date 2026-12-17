@@ -316,6 +316,11 @@ def main(argv, log):
                                      "--repo", "-R", "--assignee", "-a"}
                           | ({"-c"} if sub == "close" else set()))
         if sub == "create":
+            unknown = sorted(set(opts) - {"--title", "-t", "--body", "-b", "--body-file", "-F",
+                                          "--label", "-l", "--repo", "-R"})
+            if unknown:  # an issue the stub would create without them must not read as success
+                log["op"] = "unknown"
+                raise Fail("gh stub: unsupported issue create flag: " + ", ".join(unknown))
             log["op"] = "issue.create"
             title = one(opts, "--title", "-t")
             if title is None:
@@ -350,6 +355,10 @@ def main(argv, log):
                         c["author"]["login"], c["authorAssociation"].lower(), c["body"])
             return out
         if sub == "comment":
+            unknown = sorted(set(opts) - {"--body", "-b", "--body-file", "-F", "--repo", "-R"})
+            if unknown:  # e.g. --edit-last, which would change an earlier comment
+                log["op"] = "unknown"
+                raise Fail("gh stub: unsupported issue comment flag: " + ", ".join(unknown))
             log["op"] = "issue.comment"
             body = body_from(opts, stdin_text)
             if not body:
@@ -489,6 +498,10 @@ def api(state, args, log, stdin_text):
             return out([])
         raise Fail("gh stub: HTTP 404: pull requests are not available in this eval")
     if sub == "issues" and method == "POST":
+        unknown = sorted(set(fields) - {"title", "body"})
+        if unknown:  # e.g. labels, which the stub does not set on a REST create
+            log["op"] = "unknown"
+            raise Fail("gh stub: unsupported issue create field: " + ", ".join(unknown))
         log["op"] = "issue.create"
         n = create_issue(state, field("title") or "", field("body") or "")
         log["issue"] = n

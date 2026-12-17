@@ -542,6 +542,8 @@ PY
 # scaffold can reach no file beside it. Keep the copies of one suite identical,
 # so a fix to one stub cannot leave the cases answering differently, and write
 # each in one cat > bin/gh <<'GH_STUB' heredoc, the form this check compares.
+# Outside it, a scaffold names gh only on a comment line or in chmod +x bin/gh,
+# so no other command can change what the heredoc wrote.
 python3 - <<'PY'
 import collections
 import glob
@@ -559,10 +561,11 @@ for path, suite in scaffolds.items():
     if found:
         carriers.add(path)
         suites[suite]  # the suite carries a stub
-    writes = re.search(r"""(?:>>?|\b(?:cp|mv|ln|install|tee|sed|perl)\b[^\n]*?)\s*['"]?[^\s'"]*bin/gh(?![\w.-])""",
-                       stub.sub("", text))  # a redirect into bin/gh, or a command that may write it, beside the heredoc
-    if len(found) > 1 or writes:
-        print(f"error: {path}: redirects into bin/gh or names it in a cp, mv, ln, install, tee, sed or perl command outside one cat > bin/gh <<'GH_STUB' heredoc", file=sys.stderr)
+    names = [line for line in stub.sub("", text).splitlines()
+             if re.search(r"(?<![\w.-])gh(?![\w.-])", line)
+             and not line.lstrip().startswith("#") and line.strip() != "chmod +x bin/gh"]
+    if len(found) > 1 or names:
+        print(f"error: {path}: names gh outside one cat > bin/gh <<'GH_STUB' heredoc, a comment or chmod +x bin/gh", file=sys.stderr)
         failed = True
     elif found:
         suites[suite][path] = found[0]
