@@ -39,9 +39,9 @@ concurrency:
 jobs:
   eval:
     # macOS, pinned. On GitHub's Ubuntu runners the eval sandbox either could
-    # not start (26.04) or left the case workspace's .git read-only (24.04), so
-    # every case whose skill fetches or makes a branch stopped at once; the same
-    # cases pass on macOS, whose sandbox (sandbox-exec) is built in.
+    # not start (26.04) or left each case workspace's .git read-only (24.04), so
+    # a skill's `git fetch` failed and every case stopped at once
+    # (.claude/CLAUDE.md, Evals). macOS's sandbox (sandbox-exec) is built in.
     runs-on: macos-15
     environment: evals
     timeout-minutes: 180

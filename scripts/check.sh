@@ -752,6 +752,7 @@ with tempfile.TemporaryDirectory() as tmp:
 # F_GETPATH, not /proc, names the file a descriptor opened.
 import importlib.util
 import types
+sys.dont_write_bytecode = True  # keep scripts/__pycache__/ out of the tree
 spec = importlib.util.spec_from_file_location("eval_traces", "scripts/eval-traces.py")
 traces = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(traces)
@@ -788,7 +789,7 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         os.path.realpath, os.path.isdir, traces.fcntl = real_realpath, real_isdir, real_fcntl
 if not failed:
-    print(f"scripts/eval-traces.py copies only the traces it must, byte for byte, prints no value it read but a sanitized target, and never fails or hangs, on {len(UNREADABLE) + 1} fixed results and on a simulated macOS")
+    print(f"scripts/eval-traces.py copies only the traces it must, byte for byte, prints no value it read but a sanitized target, and never fails or hangs, on {len(UNREADABLE) + 1} fixed results, and on a simulated macOS copies a trace under a top-level symlink and trusts only the file F_GETPATH names")
 sys.exit(1 if failed else 0)
 PY
 
