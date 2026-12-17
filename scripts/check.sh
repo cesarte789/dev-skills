@@ -218,25 +218,27 @@ import glob
 import re
 import sys
 
-# No shell parsing: every word git starts a command of its own, which ends at
-# the next git or at the first character that could end it: ; & | ) or a
-# backtick, a # or a lone -- after a blank, the end of a fence line (unless a
-# backslash continues it) or of a paragraph. Outside a fence a line break is a
-# blank, since prose wraps a code span. Quotes are not read, so a mark inside
-# one ends the command early. For a command already seen to be a staged diff,
-# that only shortens where the flags may stand, so a doubt fails. The one way
-# past: an end mark or another git between diff and --cached hides that the
-# diff is staged (git diff $(git merge-base a b) --cached). Write --cached
-# first.
+# No shell parsing, and two readings that both err towards failing.
+# Finding a staged diff is loose: a --cached or --staged, the nearest word
+# diff before it with nothing between them that ends a command (; & | a
+# backtick, or a # after a blank), and a word git anywhere earlier in the same
+# fence line or paragraph. A wrapped line, a command substitution or a quote
+# hides nothing.
+# Crediting its flags is strict: only what stands after that diff, on the same
+# line, before the first ; & | ) backtick, # after a blank, or lone --. A
+# fence line that ends in an odd run of backslashes continues on the next. So
+# write a staged diff and its flags on one line, flags first.
 FENCE = re.compile(r"^[ \t>]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t>]*\1[ \t]*$", re.M | re.S)
 GIT = re.compile(r"(?<![\w.-])git(?![\w-])")
-END = re.compile(r"[\0;&|)`]|\s#|\s--(?=\s|$)")
 # diff itself: diff-index and diff-files are separate commands this check does
 # not cover.
 DIFF = re.compile(r"\sdiff(?![\w-])")
 STAGED = re.compile(r"(?<![\w-])--(?:cached|staged)(?![\w-])")
+BETWEEN = re.compile(r"[;&|`]|\s#")
+CREDIT_END = re.compile(r"[\0\n;&|)`]|\s#|\s--(?=\s|$)")
+COMMAND_END = re.compile(r"[\0;&|]")
 NEEDED = ("--no-relative", "--no-ext-diff", "--ignore-submodules=none")
-UNDOES = re.compile(r"(?<![\w-])(?:--relative|--ext-diff|--ignore-submodules(?!=none(?![\w-])))(?:=\S*)?")
+UNDOES = re.compile(r"(?<![\w-])(?:--relative|--ext-diff|--ignore-submodules(?!=none(?![\w-])))(?:=[^\s)\"'`]*)?")
 
 
 def has(flag, text):
@@ -244,7 +246,7 @@ def has(flag, text):
 
 
 def marked(text):
-    """Return text, same length, with \\0 wherever a line break ends a command."""
+    """Return text, same length, with \\0 at the end of each fence line and paragraph."""
     chars = list(text)
     fenced = [False] * len(chars)
     for fence in FENCE.finditer(text):
@@ -261,7 +263,8 @@ def marked(text):
                 chars[i] = "\0"
         else:
             rest = text[i + 1:].split("\n", 1)[0]
-            chars[i] = " " if rest.strip() and (i + 1 >= len(fenced) or not fenced[i + 1]) else "\0"
+            if not rest.strip() or (i + 1 < len(fenced) and fenced[i + 1]):
+                chars[i] = "\0"
     return "".join(chars)
 
 
@@ -270,24 +273,30 @@ checked = 0
 for path in sorted(glob.glob("skills/*/SKILL.md")):
     original = open(path, encoding="utf-8").read().replace("\r\n", "\n")
     text = marked(original)
-    gits = list(GIT.finditer(text))
-    for git, following in zip(gits, gits[1:] + [None]):
-        start = git.end()
-        command = text[start:following.start() if following else len(text)]
-        end = END.search(command)
-        command = command[:end.start()] if end else command
-        diff = DIFF.search(command)
-        if not diff:
+    seen = set()
+    for staged in STAGED.finditer(text):
+        unit = text.rfind("\0", 0, staged.start()) + 1
+        before = text[unit:staged.start()]
+        diffs = list(DIFF.finditer(before))
+        if not diffs:
             continue
-        args = command[diff.end():]
-        if not STAGED.search(args):
+        diff = diffs[-1]
+        if BETWEEN.search(before[diff.end():]) or not GIT.search(before[:diff.start() + 1]):
             continue
+        start = unit + diff.end()
+        if start in seen:
+            continue
+        seen.add(start)
         checked += 1
-        missing = [flag for flag in NEEDED if not has(flag, args)]
-        undone = [match.group(0) for match in UNDOES.finditer(args)]
+        end = CREDIT_END.search(text, start)
+        credited = text[start:end.start() if end else len(text)]
+        end = COMMAND_END.search(text, staged.end())
+        command = text[start:end.start() if end else len(text)]
+        missing = [flag for flag in NEEDED if not has(flag, credited)]
+        undone = [match.group(0) for match in UNDOES.finditer(command)]
         if missing or undone:
             why = "; ".join(part for part in (
-                "without " + " ".join(missing) if missing else "",
+                "without " + " ".join(missing) + " on its line, before any ; & | ) or --" if missing else "",
                 "with " + " ".join(undone) if undone else "") if part)
             number = original.count("\n", 0, start) + 1
             print(f"error: {path}:{number}: staged diff {why}; "
