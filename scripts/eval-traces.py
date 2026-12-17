@@ -8,7 +8,8 @@ Usage: eval-traces.py <result.json> <destination directory>
 with the runner. This copies each one to
 <destination>/<case>/<arm>-run<N>.jsonl, with one directory per `/`-separated
 part of the case name and every part reduced to A-Z a-z 0-9 . _ -. It skips a
-trace whose path holds a symlink, opens the file without following one or
+trace whose path holds a symlink below its top-level directory (macOS's /tmp
+and /var are symlinks the system made), opens the file without following one or
 waiting on it, and copies only a regular file with no other hard link, removing
 a copy that failed partway. A name that two cases reduce to the same target
 keeps the first trace and warns about the rest. A warning names the run only by
@@ -18,6 +19,7 @@ other value or content it read.
 Anything it cannot copy, or a result it cannot read, is a warning, never a
 failure: it always exits 0, so the traces never decide whether a run passed.
 """
+import fcntl
 import json
 import os
 import re
@@ -46,8 +48,32 @@ def part(text):
     return text if text.strip(".") else "_" + text
 
 
+def system_path(absolute):
+    """The path with its top-level directory resolved, and nothing below it.
+
+    macOS's /tmp and /var are symlinks to /private/tmp and /private/var, so a
+    trace under them would otherwise read as reached through a symlink. Only
+    the system can link a directory at /, so resolving that one part trusts
+    nothing a run wrote."""
+    parts = absolute.split(os.sep, 2)  # ["", top, rest]
+    if len(parts) < 3 or not parts[1]:
+        return absolute
+    return os.path.join(os.path.realpath(os.sep + parts[1]), parts[2])
+
+
+def opened_path(fd):
+    """The path the system records for an open file: /proc on Linux, F_GETPATH
+    on macOS, or None where neither exists."""
+    if os.path.isdir("/proc/self/fd"):
+        return os.readlink(f"/proc/self/fd/{fd}")
+    if hasattr(fcntl, "F_GETPATH"):
+        buffer = fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024))  # MAXPATHLEN
+        return os.fsdecode(buffer.split(b"\0", 1)[0])
+    return None
+
+
 def copy(source, target):
-    absolute = os.path.abspath(source)
+    absolute = system_path(os.path.abspath(source))
     if os.path.realpath(os.path.dirname(absolute)) != os.path.dirname(absolute):
         raise OSError("its directory is reached through a symlink")
     with os.fdopen(os.open(absolute, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as src:
@@ -57,9 +83,9 @@ def copy(source, target):
         if info.st_nlink != 1:  # a hard link can name any file on the runner
             raise OSError("has more than one link")
         # A directory swapped for a symlink after the check above would still
-        # be followed by the open: where /proc says what was opened, compare.
-        opened = f"/proc/self/fd/{src.fileno()}"
-        if os.path.isdir("/proc/self/fd") and os.readlink(opened) != absolute:
+        # be followed by the open: where the system says what was opened, compare.
+        opened = opened_path(src.fileno())
+        if opened is not None and opened != absolute:
             raise OSError("opened through a symlink")
         os.makedirs(os.path.dirname(target), exist_ok=True)
         dst = open(target, "xb")

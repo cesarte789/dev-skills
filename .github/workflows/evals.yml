@@ -109,12 +109,13 @@ jobs:
           KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         # The artifact is public on a public repo, and with upload_traces the
         # results hold the runs' transcripts. This finds the key only written
-        # out whole. -R follows symlinks, as the upload does. A grep error fails
-        # closed: nothing is uploaded.
+        # out whole. macOS's grep follows symlinks under -R only with -S; the
+        # upload follows them too. A grep error fails closed: nothing is
+        # uploaded.
         run: |
           [ -n "$KEY" ] && [ -d evals/results ] || exit 0
           status=0
-          grep -RqF -- "$KEY" evals/results || status=$?
+          grep -RSqF -- "$KEY" evals/results || status=$?
           if [ "$status" -ne 1 ]; then
             echo "::error::evals/results/ holds the API key, or could not be searched: the results are not uploaded."
             exit 1

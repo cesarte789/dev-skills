@@ -707,7 +707,8 @@ for doc in UNREADABLE:
         if MARKER in run.out:
             fail(f"printed a value it read from {doc!r} into the public job log")
 with tempfile.TemporaryDirectory() as tmp:
-    tmp = os.path.realpath(tmp)  # macOS: $TMPDIR lies under the /var symlink
+    # Not resolved: on macOS $TMPDIR lies under the /var symlink, which the
+    # script must accept, as it does the runner's own temporary paths.
     real = os.path.join(tmp, "real")
     os.mkdir(real)
     trace = os.path.join(real, "trace.jsonl")
