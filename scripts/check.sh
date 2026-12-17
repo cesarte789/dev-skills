@@ -207,6 +207,36 @@ if not failed:
 sys.exit(1 if failed else 0)
 PY
 
+# A skill that reads the index to decide what a commit will hold must see all
+# of it. Git settings can hide a staged change from a plain git diff --cached:
+# diff.relative (a change outside the current directory), submodule.<name>.ignore
+# (a submodule change, set by a file the repo commits) and an external diff
+# program. So every staged diff in a skill carries the three flags that turn
+# those settings off.
+python3 - <<'PY'
+import glob
+import re
+import sys
+
+STAGED = re.compile(r"git\s+diff\b[^`\n]*?--(?:cached|staged)\b[^`\n]*")
+FLAGS = ("--no-relative", "--no-ext-diff", "--ignore-submodules=none")
+
+failed = False
+checked = 0
+for path in sorted(glob.glob("skills/*/SKILL.md")):
+    for number, line in enumerate(open(path, encoding="utf-8").read().split("\n"), 1):
+        for match in STAGED.finditer(line):
+            checked += 1
+            missing = [flag for flag in FLAGS if flag not in match.group(0).split()]
+            if missing:
+                print(f"error: {path}:{number}: staged diff without {' '.join(missing)}; "
+                      "a git setting could hide a staged change from it", file=sys.stderr)
+                failed = True
+if not failed:
+    print(f"every staged diff turns off the git settings that could hide a change, in {checked} commands")
+sys.exit(1 if failed else 0)
+PY
+
 # Run-time text in a command template is single-quoted or in a quoted heredoc,
 # never in double quotes (.claude/CLAUDE.md, Writing skills). <default>, the
 # branch name the remote reports, is also never left bare: unquoted, the shell
