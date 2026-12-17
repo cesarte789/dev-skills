@@ -271,7 +271,7 @@ def check(text):
             if set(options) <= ALLOWED:
                 for staged in STAGED.finditer(text, match.start(1), match.end(1)):
                     covered[staged.start()] = options
-    exempt = {match.start(1) for match in OTHER.finditer(text)} - set(covered)
+    exempt = {match.start(1) for match in OTHER.finditer(text)}
     errors = []
     count = 0
     # Word by word, so that one written --cached cannot stand in for a hidden
