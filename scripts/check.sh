@@ -319,6 +319,7 @@ FORMS = [
     (False, f"```bash\ngit diff --cached --quiet {F}\n```\n"),
     (False, f"```bash\ngit status\n\n  git diff --staged {F} --name-status\n```\n"),
     (True, f"Run `git diff --cached {F}` first.\n"),
+    (True, f"```bash\ngit diff --cached {F}\r-- sub\n```\n"),
     (False, f"Run this first:\n\n    git diff --cached {F}\n"),
     (True, f"~~~bash\n```:\n`git diff --cached {F}`\n` -- sub\n~~~\n"),
     (True, f"```bash\necho '`'\n`:\n`git diff --cached {F}`\n` -- sub\n```\n"),
@@ -395,7 +396,9 @@ for number, (fails, form) in enumerate(FORMS, 1):
 
 checked = 0
 for path in sorted(glob.glob("skills/*/SKILL.md")):
-    errors, count = check(open(path, encoding="utf-8").read().replace("\r\n", "\n"))
+    # newline="" keeps a lone carriage return as it is: a shell ends no command
+    # at one, so it must not read as a line end here either.
+    errors, count = check(open(path, encoding="utf-8", newline="").read().replace("\r\n", "\n"))
     checked += count
     for line, why in errors:
         print(f"error: {path}:{line}: staged diff {why}", file=sys.stderr)
