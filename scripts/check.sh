@@ -563,7 +563,7 @@ for path, suite in scaffolds.items():
         suites[suite]  # the suite carries a stub
     names = [line for line in stub.sub("", text).splitlines()
              if re.search(r"(?<![\w.-])gh(?![\w.-])", line)
-             and not line.lstrip().startswith("#") and line.strip() != "chmod +x bin/gh"]
+             and not line.startswith("#") and line != "chmod +x bin/gh"]
     if len(found) > 1 or names:
         print(f"error: {path}: names gh outside one cat > bin/gh <<'GH_STUB' heredoc, on a line that neither starts with # nor is chmod +x bin/gh", file=sys.stderr)
         failed = True
