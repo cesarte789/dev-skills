@@ -93,11 +93,12 @@ The entries:
   `ref: refs/heads/<default>` line (or `gh repo view --json defaultBranchRef`).
   Only the built-in **start the branch** needs it.
 - **staged changes** — whether the index already holds staged changes:
-  `git diff --cached --quiet --no-relative --ignore-submodules=none`. Exit
-  status 0 means nothing is staged, 1 means something is, and any other
+  `git diff --cached --quiet --no-relative --no-ext-diff --ignore-submodules=none`.
+  Exit status 0 means nothing is staged, 1 means something is, and any other
   status means the index could not be checked. The flags keep in view a
   staged change that a git setting could otherwise hide: one outside the
-  current directory, or one in a submodule.
+  current directory, one in a submodule, or one an external diff program
+  reports as no change.
   Only the built-in **start the branch** needs it.
 - **start the branch** — a new branch off **default branch**:
   `git fetch origin --quiet && git checkout -b '<branch>' 'refs/remotes/origin/<default>'`
