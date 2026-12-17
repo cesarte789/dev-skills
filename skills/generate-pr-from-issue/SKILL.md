@@ -93,10 +93,11 @@ The entries:
   `ref: refs/heads/<default>` line (or `gh repo view --json defaultBranchRef`).
   Only the built-in **start the branch** needs it.
 - **staged changes** — whether the index already holds staged changes:
-  `git diff --cached --quiet --ignore-submodules=none`. Exit status 0 means
-  nothing is staged, 1 means something is, and any other status means the
-  index could not be checked. The flag keeps a staged submodule change in
-  view, which a setting the repo commits could otherwise hide.
+  `git diff --cached --quiet --no-relative --ignore-submodules=none`. Exit
+  status 0 means nothing is staged, 1 means something is, and any other
+  status means the index could not be checked. The flags keep in view a
+  staged change that a git setting could otherwise hide: one outside the
+  current directory, or one in a submodule.
   Only the built-in **start the branch** needs it.
 - **start the branch** — a new branch off **default branch**:
   `git fetch origin --quiet && git checkout -b '<branch>' 'refs/remotes/origin/<default>'`
@@ -106,19 +107,20 @@ The entries:
 
   ```bash
   git add -- '<path>' ...
-  git diff --cached --no-ext-diff --no-textconv --ignore-submodules=none --name-status
-  git diff --cached --no-ext-diff --no-textconv --ignore-submodules=none
+  git diff --cached --no-relative --no-ext-diff --no-textconv --ignore-submodules=none --name-status
+  git diff --cached --no-relative --no-ext-diff --no-textconv --ignore-submodules=none
   ```
 
   The two diffs are the whole staged change, which is exactly what the commit
-  will hold; their flags keep the repo's own settings from hiding or rewriting
-  any of it. Read both in full. Every path and every hunk must belong to the
-  planned work: staging a path takes every edit in that file, the unrelated
-  ones included. A path the second diff shows without hunks (a binary file, or
-  one the repo marks as not diffable) passes only when the planned work
-  created, deleted or wholly replaced that file. On an unexpected path or
-  hunk, a path without hunks that does not pass, an empty diff, or a diff that
-  fails, do not commit: Step 4 says how the run ends. Otherwise commit with a
+  will hold; their flags keep git settings from hiding or rewriting any of it.
+  Read both in full. Every path, every header line that records a change (a
+  mode change, a rename) and every hunk must belong to the planned work:
+  staging a path takes every edit in that file, the unrelated ones included.
+  Content the second diff cannot show (a binary file, or one the repo marks as
+  not diffable) passes only when the planned work created, deleted or wholly
+  replaced that file. On an unexpected path, header line or hunk, content that
+  cannot be shown and does not pass, an empty diff, or a diff that fails, do
+  not commit: Step 4 says how the run ends. Otherwise commit with a
   conventional-commit message on stdin, ending with the Co-Authored-By trailer
   used in this repo:
 
