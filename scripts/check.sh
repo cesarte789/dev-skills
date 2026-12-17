@@ -540,7 +540,8 @@ PY
 
 # Each case's scaffold.sh writes its own copy of a suite's bin/gh stub, since a
 # scaffold can reach no file beside it. Keep the copies of one suite identical,
-# so a fix to one stub cannot leave the cases answering differently.
+# so a fix to one stub cannot leave the cases answering differently, and write
+# each in one cat > bin/gh <<'GH_STUB' heredoc, the form this check compares.
 python3 - <<'PY'
 import collections
 import glob
@@ -553,7 +554,9 @@ failed = False
 for path in sorted(glob.glob("evals/*/*/scaffold.sh")):
     text = open(path, encoding="utf-8").read()
     found = stub.findall(text)
-    if len(found) > 1 or (not found and "bin/gh" in text):
+    writes = re.search(r"""(?:>>?|\b(?:cp|mv|ln|install|tee)\b[^\n]*?)\s*['"]?(?:\./)?bin/gh\b""",
+                       stub.sub("", text))  # any write beside the one heredoc
+    if len(found) > 1 or writes:
         print(f"error: {path}: writes bin/gh other than in one cat > bin/gh <<'GH_STUB' heredoc", file=sys.stderr)
         failed = True
     elif found:

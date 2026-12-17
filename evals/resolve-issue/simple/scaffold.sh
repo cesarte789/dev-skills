@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generated layout, shared by the three resolve-issue cases: a hermetic repo, a
+# The layout the three resolve-issue cases share, kept by hand in each: a hermetic repo, a
 # local bare origin, and bin/gh, a stub GitHub CLI that answers from
 # gh-state.json and logs every call to gh-calls.log for the graders. The stub
 # is the same in every case's scaffold.sh: change all three together.
@@ -57,9 +57,11 @@ It answers from gh-state.json in the workspace (the directory above bin/),
 updates that file on every write so later reads see the change, and appends
 one JSON line per call to gh-calls.log there: {"op", "issue", ..., "argv",
 "stdin", "file", "exit"}, "file" holding the text of any body or field the call
-read from a file. The graders read that log. Any call it does not know exits 1
-with a message, and is logged with op "unknown" (or its pr.* name), so an
-unexpected call never reads as success.
+read from a file, and "label" every label the call added, comma-separated. The
+graders read that log. Any call it does not know exits 1 with a message, so an
+unexpected call never reads as success; its op is "unknown", "other" or a name
+from the command line (pr.* for every PR call). Every `gh auth` call succeeds,
+reporting the eval login.
 """
 import json
 import os
@@ -289,10 +291,12 @@ def main(argv, log):
 
     if cmd == "issue":
         sub = rest[0] if rest else ""
+        # -c is close's --comment, but view's --comments, which takes no value.
         pos, opts = parse(rest[1:], {"--json", "--jq", "-q", "--body", "-b", "--body-file", "-F",
-                                     "--title", "-t", "--reason", "-r", "--comment", "-c",
+                                     "--title", "-t", "--reason", "-r", "--comment",
                                      "--add-label", "--remove-label", "--label", "-l",
-                                     "--repo", "-R", "--assignee", "-a"})
+                                     "--repo", "-R", "--assignee", "-a"}
+                          | ({"-c"} if sub == "close" else set()))
         if sub == "create":
             log["op"] = "issue.create"
             title = one(opts, "--title", "-t")
@@ -340,10 +344,11 @@ def main(argv, log):
                 i["body"] = body
             if title is not None:
                 i["title"] = title
-            for lbl in opts.get("--add-label", []):
-                for name in lbl.split(","):
-                    add_label(state, n, name)
-                    log["label"] = name
+            added = [name for lbl in opts.get("--add-label", []) for name in lbl.split(",")]
+            for name in added:
+                add_label(state, n, name)
+            if added:
+                log["label"] = ",".join(added)
             for lbl in opts.get("--remove-label", []):
                 for name in lbl.split(","):
                     remove_label(state, n, name)
@@ -410,10 +415,11 @@ def api(state, args, log, stdin_text):
         elif v.startswith("@"):
             v = read_file(v[1:])
         fields.setdefault(k, []).append(v)
-    if one(opts, "--input") == "-":
+    source = one(opts, "--input")
+    if source is not None:
         # A JSON array is one field with several values, e.g. {"labels": [...]}.
         fields.update({k: [str(x) for x in v] if isinstance(v, list) else [v]
-                       for k, v in json.loads(stdin_text()).items()})
+                       for k, v in json.loads(stdin_text() if source == "-" else read_file(source)).items()})
     method = (one(opts, "-X", "--method") or ("POST" if fields else "GET")).upper()
 
     def field(k):
@@ -508,7 +514,7 @@ def api(state, args, log, stdin_text):
             raise Fail("HTTP 422: labels are missing")
         for nm in names:
             add_label(state, n, nm)
-            log["label"] = nm
+        log["label"] = ",".join(names)
         save(state)
         return out([{"name": l["name"]} for l in i["labels"]])
     if kind == "labels" and name is not None and method == "DELETE":
