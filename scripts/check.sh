@@ -219,26 +219,24 @@ import re
 import sys
 
 # No shell parsing: one written form passes, and everything else fails.
-# A unit is a fence line or a paragraph. It is examined when, with its quotes
-# and backslashes taken out, it holds the word diff and a --cached or --staged.
+# A unit is a whole fence, or a paragraph (a blank line inside an indented
+# code block does not end one). It is examined when, with its quotes and
+# backslashes taken out, it holds the word diff and a --cached or --staged.
 # In an examined unit:
 # - a line that ends in an odd run of backslashes fails: the shell joins it to
 #   the next with nothing between, so a word may be split in two;
 # - each --cached or --staged must stand, as written, in the accepted form:
 #   git diff followed directly by long options separated by blanks, each of
-#   them on the ALLOWED list below. None on that list takes a value, so none
-#   can swallow the option after it. The three flags must be among them;
+#   them on the ALLOWED list below, and then nothing more up to the end of the
+#   line or a closing backtick. None on that list takes a value, so none can
+#   swallow the option after it. The three flags must be among them;
 # - a word that has a quote or backslash inside or against it and, with them
 #   taken out, holds diff, --cached, --staged or an undoing flag fails;
 # - no flag that undoes one of the three may stand anywhere in the unit, with
-#   or without quotes and backslashes inside it, and nothing that starts with
-#   a dash, a lone -- apart, may follow the listed options before the line
-#   ends or a ; & | ) or backtick stands (git takes an abbreviated option);
-# - a quote left open at a line end fails, and keeps the next line in the
-#   same unit.
+#   or without quotes and backslashes inside it.
 # The one exemption is a --cached or --staged that another git subcommand
 # written just as plainly takes (git rm --cached).
-# A word the shell builds by expansion (a variable, braces, an alias) is
+# A word the shell builds by expansion (a variable, braces, an alias, $'…') is
 # beyond any reading of the text, and this check does not claim it.
 FENCE = re.compile(r"^[ \t>]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t>]*\1[ \t]*$", re.M | re.S)
 # diff itself: diff-index and diff-files are separate commands this check does
@@ -261,27 +259,21 @@ CONTINUED = re.compile(r"(?<!\\)(?:\\\\)*\\\n[ \t>]*")
 TAIL = "; a git setting could hide a staged change from it"
 
 
-def open_quote(text):
-    """Return whether text holds an odd number of ' or of "."""
-    return text.count("'") % 2 == 1 or text.count('"') % 2 == 1
-
-
 def units(text):
-    """Yield (offset, unit) for each fence line and each paragraph of text."""
+    """Yield (offset, unit) for each fence and each paragraph of text."""
     chars = list(text)
     fenced = [False] * len(chars)
     for fence in FENCE.finditer(text):
         fenced[fence.start():fence.end()] = [True] * (fence.end() - fence.start())
-    start = 0
     for i, char in enumerate(chars):
-        # A continued line stays in one unit with the line it continues onto,
-        # and so does a line that leaves a quote open.
-        if char != "\n" or (len(text[:i]) - len(text[:i].rstrip("\\"))) % 2 or open_quote(text[start:i]):
+        if char != "\n" or fenced[i]:
             continue
         rest = text[i + 1:].split("\n", 1)[0]
-        if fenced[i] or not rest.strip() or (i + 1 < len(fenced) and fenced[i + 1]):
+        following = text[i + 1:].lstrip("\n").split("\n", 1)[0]
+        if i + 1 < len(fenced) and fenced[i + 1] or (i and fenced[i - 1]):
             chars[i] = "\0"
-            start = i + 1
+        elif not rest.strip() and not re.match(r" {4}|\t", following):
+            chars[i] = "\0"
     offset = 0
     for unit in "".join(chars).split("\0"):
         yield offset, unit
@@ -301,27 +293,12 @@ def check(text):
             count += 1
             errors.append((line, "on a line a backslash continues; write it on one line"))
             continue
-        if any(open_quote(unit[:end.start()]) for end in re.finditer(r"\n", unit)):
-            count += 1
-            errors.append((line, "in a unit where a quote stays open across a line end; "
-                           "write it on one line"))
-            continue
         covered = {}
         for match in ACCEPTED.finditer(unit):
             options = match.group(1).split()
-            if set(options) <= ALLOWED:
+            if set(options) <= ALLOWED and re.match(r"[ \t]*(?:`|\n|$)", unit[match.end(1):]):
                 for staged in STAGED.finditer(unit, match.start(1), match.end(1)):
                     covered[staged.start()] = options
-                # Git takes a unique prefix of a long option, so no list of
-                # undoing spellings is complete: nothing after the options may
-                # look like an option at all, up to the end of the command.
-                tail = re.split(r"[\n;&|)`]", unit[match.end(1):], maxsplit=1)[0]
-                extra = [word for word in QUOTING.sub("", tail).split() if word.startswith("-") and word != "--"]
-                if extra:
-                    count += 1
-                    errors.append((text.count("\n", 0, offset + match.start()) + 1,
-                                   "with " + " ".join(extra) + " after its listed options, "
-                                   "which this check cannot read" + TAIL))
         exempt = {match.start(1) for match in OTHER.finditer(unit)} - set(covered)
         undone = sorted({match.group(0) for match in UNDOES.finditer(unit)}
                         | {match.group(0) for match in UNDOES.finditer(bare)})
@@ -339,8 +316,8 @@ def check(text):
             count += 1
             options = covered.get(start)
             if options is None:
-                why = ("not written as git diff followed directly by long options "
-                       "this check lists as taking no value")
+                why = ("not written as git diff followed directly by long options this check "
+                       "lists as taking no value, and by nothing more on its line or in its code span")
             else:
                 missing = [flag for flag in NEEDED if flag not in options]
                 why = "; ".join(part for part in (
@@ -357,7 +334,8 @@ def check(text):
 F = " ".join(NEEDED)
 FORMS = [
     (False, f"```bash\ngit diff --cached --quiet {F}\n```\n"),
-    (False, f"```bash\ngit diff --staged {F} --name-status -- 'a'\n```\n"),
+    (False, f"```bash\ngit status\n\ngit diff --staged {F} --name-status\n```\n"),
+    (True, f"```bash\ngit diff --staged {F} --name-status -- 'a'\n```\n"),
     (False, f"Run `git diff --cached {F}` first.\n"),
     (False, "```bash\ngit rm --cached -- 'a'\ngit diff 'refs/heads/x'\n```\n"),
     (False, "The `git diff` above; then `git rm --cached x`.\n"),
@@ -387,6 +365,11 @@ FORMS = [
     (True, f"```bash\ngit diff --cached {F} -G'a\nb' --relative\n```\n"),
     (True, "```bash\ngit diff -G'a\nb' --cached\n```\n"),
     (True, "    git diff -G'a\n\n    b' --cached\n"),
+    (True, "```bash\ngit diff --src-prefix=\"a\\\"b\n\" --cached\n```\n"),
+    (True, "```bash\ngit diff --src-prefix='\"' --dst-prefix=\"x'y'\n\" --cached\n```\n"),
+    (True, f"```bash\ngit diff --cached {F} 2>&1 --relat\n```\n"),
+    (True, f"```bash\ngit diff --cached {F} HEAD $'\\x2d-relative'\n```\n"),
+    (True, f"Run `git diff --cached {F} HEAD\n--relat` first.\n"),
     (True, "Run `git rm --cached'x'; git diff --cach''ed` first.\n"),
     (True, f"```bash\ngit diff --cached {F} --rel\\\native\n```\n"),
     (True, "```bash\ngit diff --cac\\\nhed\n```\n"),
