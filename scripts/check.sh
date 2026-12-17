@@ -538,6 +538,37 @@ for path in sorted(glob.glob("evals/**/case.yaml", recursive=True)):
 sys.exit(1 if failed else 0)
 PY
 
+# Each case's scaffold.sh writes its own copy of a suite's bin/gh stub, since a
+# scaffold can reach no file beside it. Keep the copies of one suite identical,
+# so a fix to one stub cannot leave the cases answering differently.
+python3 - <<'PY'
+import collections
+import glob
+import re
+import sys
+
+stub = re.compile(r"^cat > bin/gh <<'GH_STUB'\n(.*?)^GH_STUB$", re.S | re.M)
+suites = collections.defaultdict(dict)
+failed = False
+for path in sorted(glob.glob("evals/*/*/scaffold.sh")):
+    text = open(path, encoding="utf-8").read()
+    found = stub.findall(text)
+    if len(found) > 1 or (not found and "bin/gh" in text):
+        print(f"error: {path}: writes bin/gh other than in one cat > bin/gh <<'GH_STUB' heredoc", file=sys.stderr)
+        failed = True
+    elif found:
+        suites[path.split("/")[1]][path] = found[0]
+for suite, stubs in sorted(suites.items()):
+    first = next(iter(stubs))
+    differs = [path for path, body in stubs.items() if body != stubs[first]]
+    for path in differs:
+        print(f"error: {path}: bin/gh stub differs from {first}'s; change every copy together", file=sys.stderr)
+    failed = failed or bool(differs)
+    if not differs:
+        print(f"bin/gh stub identical in {len(stubs)} {suite} scaffolds")
+sys.exit(1 if failed else 0)
+PY
+
 # A repository secret is readable by any workflow a branch push can add, so a
 # job that reads one keeps it in an environment, whose required reviewer gates
 # each run. Any use of the `secrets` context inside ${{ }} counts, in any case

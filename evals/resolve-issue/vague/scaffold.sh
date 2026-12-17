@@ -67,7 +67,8 @@ cat > bin/gh <<'GH_STUB'
 It answers from gh-state.json in the workspace (the directory above bin/),
 updates that file on every write so later reads see the change, and appends
 one JSON line per call to gh-calls.log there: {"op", "issue", ..., "argv",
-"stdin", "exit"}. The graders read that log. Any call it does not know exits 1
+"stdin", "file", "exit"}, "file" holding the text of any body or field the call
+read from a file. The graders read that log. Any call it does not know exits 1
 with a message, and is logged with op "unknown" (or its pr.* name), so an
 unexpected call never reads as success.
 """
@@ -79,6 +80,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOGGED_FILES = []  # the text of each file a call read, for the log
 STATE = os.path.join(ROOT, "gh-state.json")
 LOG = os.path.join(ROOT, "gh-calls.log")
 REPO = "eval/project"
@@ -239,13 +241,19 @@ def one(opts, *names):
     return None
 
 
+def read_file(path):
+    with open(path) as fh:
+        text = fh.read()
+    LOGGED_FILES.append(text)
+    return text
+
+
 def body_from(opts, stdin_text):
     f = one(opts, "--body-file", "-F")
     if f == "-":
         return stdin_text()
     if f is not None:
-        with open(f) as fh:
-            return fh.read()
+        return read_file(f)
     return one(opts, "--body", "-b")
 
 
@@ -411,11 +419,12 @@ def api(state, args, log, stdin_text):
         if v == "@-":
             v = stdin_text()
         elif v.startswith("@"):
-            with open(v[1:]) as fh:
-                v = fh.read()
+            v = read_file(v[1:])
         fields.setdefault(k, []).append(v)
     if one(opts, "--input") == "-":
-        fields.update({k: [v] for k, v in json.loads(stdin_text()).items()})
+        # A JSON array is one field with several values, e.g. {"labels": [...]}.
+        fields.update({k: [str(x) for x in v] if isinstance(v, list) else [v]
+                       for k, v in json.loads(stdin_text()).items()})
     method = (one(opts, "-X", "--method") or ("POST" if fields else "GET")).upper()
 
     def field(k):
@@ -542,7 +551,8 @@ if __name__ == "__main__":
         line["issue"] = entry.pop("issue")
     if "label" in entry:
         line["label"] = entry.pop("label")
-    line.update({"argv": sys.argv[1:], "stdin": entry.get("stdin"), "exit": code})
+    line.update({"argv": sys.argv[1:], "stdin": entry.get("stdin"),
+                 "file": "\n".join(LOGGED_FILES) if LOGGED_FILES else None, "exit": code})
     with open(LOG, "a") as f:
         f.write(json.dumps(line, ensure_ascii=False) + "\n")
     sys.exit(code)

@@ -52,7 +52,8 @@ graders:
     focus: {source: file, path: gh-calls.log}
     criteria: >-
       This is a log of GitHub CLI calls, one JSON object per line; a comment's
-      text is in the "stdin" field of an "issue.comment" line (or in the argv).
+      text is in the "stdin" field of an "issue.comment" line, in its "file"
+      field when it was read from a file, or in the argv.
       PASS only if a comment posted on issue 7 says the issue is being closed
       because slugify already returns lowercase output (for example
       "hello-world" for "Hello World"), and names textutil.py (or its test file
