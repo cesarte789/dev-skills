@@ -14,6 +14,8 @@ It runs both `claude plugin validate … --strict` commands, parses every `outpu
 
 This plugin is public and its skills run in private repos. To keep their names and data out of it, list terms one per line in `~/.config/dev-skills/private-terms` (or the file `DEV_SKILLS_PRIVATE_TERMS` names): the check then fails when one appears in a tracked or untracked file or path, in a symlink's target, or in any commit since the base ref (HEAD without one): its files, paths, message, author or committer, or the branch name. It prints each matching line. Matching ignores case for ASCII letters only, so list accented terms in each case they appear. The list stays outside the repo so it never leaks either; CI has none and skips the step.
 
+A new check in `scripts/check.sh` that judges a command written in a skill accepts fixed written shapes and fails every other one: it never reads shell or Markdown to decide what to skip, since each form it does not foresee would then pass. It also runs first on a fixed set of forms it must pass or fail, as the staged-diff check does, so a later edit cannot reopen one unseen.
+
 ## Why the skills don't call `/review` or `/code-review`
 
 A skill can invoke only what the session's Skill listing shows. `security-review`, `simplify` and `loop` are built in and listed, so these skills may call them (`polish-pr` runs `security-review` on security-sensitive diffs). `/review` never appears in the listing, and `/code-review` is present in some sessions and not others, so nothing here depends on either. `polish-pr` reviews through `review-diff`'s subagents instead, which is what lets the orchestrators run unattended.
