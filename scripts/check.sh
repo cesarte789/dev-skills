@@ -542,8 +542,8 @@ PY
 # scaffold can reach no file beside it. Keep the copies of one suite identical,
 # so a fix to one stub cannot leave the cases answering differently, and write
 # each in one cat > bin/gh <<'GH_STUB' heredoc, the form this check compares.
-# Outside it, a scaffold names gh only on a comment line or in chmod +x bin/gh,
-# so no other command can change what the heredoc wrote.
+# Outside it, a scaffold may name gh only on a comment line or in
+# chmod +x bin/gh, so no command that names the stub can change it.
 python3 - <<'PY'
 import collections
 import glob
@@ -554,7 +554,7 @@ stub = re.compile(r"^cat > bin/gh <<'GH_STUB'\n(.*?)^GH_STUB$", re.S | re.M)
 suites = collections.defaultdict(dict)
 carriers = set()  # scaffolds with at least one GH_STUB heredoc
 failed = False
-scaffolds = {path: path.split("/")[1] for path in sorted(glob.glob("evals/*/*/scaffold.sh"))}
+scaffolds = {path: path.split("/")[1] for path in sorted(glob.glob("evals/**/scaffold.sh", recursive=True))}
 for path, suite in scaffolds.items():
     text = open(path, encoding="utf-8").read()
     found = stub.findall(text)
@@ -565,7 +565,7 @@ for path, suite in scaffolds.items():
              if re.search(r"(?<![\w.-])gh(?![\w.-])", line)
              and not line.lstrip().startswith("#") and line.strip() != "chmod +x bin/gh"]
     if len(found) > 1 or names:
-        print(f"error: {path}: names gh outside one cat > bin/gh <<'GH_STUB' heredoc, a comment or chmod +x bin/gh", file=sys.stderr)
+        print(f"error: {path}: names gh outside one cat > bin/gh <<'GH_STUB' heredoc, a comment line or chmod +x bin/gh", file=sys.stderr)
         failed = True
     elif found:
         suites[suite][path] = found[0]
