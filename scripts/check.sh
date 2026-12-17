@@ -225,12 +225,28 @@ import sys
 FENCE = re.compile(r"^[ \t>]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t>]*\1[ \t]*$", re.M | re.S)
 SPAN = re.compile(r"`([^`]+)`")
 SEPARATOR = re.compile(r"&&|\|\||[;|&]")
-# git, any global options (-C <dir>, --no-pager, -c name=value), then diff
-# itself: not diff-index or diff-files, which read none of these settings.
-OPTIONS = r"(?:\s+(?:-[A-Za-z]\s+\S+|--[\w-]+(?:=\S+|\s+[^\s-]\S*)?))*"
-DIFF = re.compile(r"(?:^|[\s(])git" + OPTIONS + r"\s+diff(?![\w-])(.*)$", re.S)
+# git, then diff as a later word of the same command, whatever global options
+# stand between them (-C <dir>, -P, -c name=value). Only diff itself:
+# diff-index and diff-files are separate commands this check does not cover.
+DIFF = re.compile(r"(?:^|[\s(`\"'=])git(?:\s+\S+)*?\s+diff(?![\w-])(.*)$", re.S)
+# What the shell may leave glued to an argument: quotes, and the end of a
+# command substitution or subshell.
+GLUE = "()\"'`$"
 NEEDED = ("--no-relative", "--no-ext-diff", "--ignore-submodules=none")
 UNDOES = re.compile(r"--relative(?:=.*)?|--ext-diff|--ignore-submodules(?:=(?!none$).*)?")
+
+
+def code(unit):
+    """Return a command line without its comment: a # outside quotes."""
+    quote = None
+    for i, char in enumerate(unit):
+        if quote:
+            quote = None if char == quote else quote
+        elif char in "\"'":
+            quote = char
+        elif char == "#" and (i == 0 or unit[i - 1].isspace()):
+            return unit[:i]
+    return unit
 
 
 def units(text):
@@ -264,11 +280,11 @@ failed = False
 checked = 0
 for path in sorted(glob.glob("skills/*/SKILL.md")):
     for number, unit in units(open(path, encoding="utf-8").read()):
-        for command in SEPARATOR.split(re.sub(r"(?:^|\s)#.*$", "", unit)):
+        for command in SEPARATOR.split(code(unit)):
             match = DIFF.search(command)
             if not match:
                 continue
-            args = match.group(1).split()
+            args = [arg.strip(GLUE) for arg in match.group(1).split()]
             if "--" in args:
                 args = args[:args.index("--")]
             if "--cached" not in args and "--staged" not in args:
