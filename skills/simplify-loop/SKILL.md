@@ -116,5 +116,5 @@ merged, or left open and why (or say none did), then each **Plugin
 suggestions** entry `resolve-issue` reported, verbatim: in a consuming repo
 these are the only way a flaw in these skills reaches a human. End on
 `<default>`, synced to the last merge, unless stage 1 stopped the loop, or
-`resolve-issue` ended `stopped` on the tree `compound` left (its Stage 4), which
-leaves the checkout as it was.
+`resolve-issue` ended `stopped`: the checkout then stays where that run left
+it.
