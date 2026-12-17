@@ -139,7 +139,8 @@ have no equivalent, so without `gh` they count as failed. Either count above 0,
 even if the other call failed, means GitHub enforces CI on the merge.
 Otherwise (none required, or the calls failed, as the rules endpoint does with
 403 on a private repo on GitHub Free), log "no required checks on `<default>`;
-merging on observed green CI only" and continue. Note the mode for the report.
+merging on observed green CI only" and continue. Note which of the two modes
+this run is in for the report.
 Either way, the run merges only on green CI it saw itself (Stage 3's
 `polish-pr`, Stage 6's wait) and never bypasses: required checks do not prove
 the merging account cannot bypass them.
@@ -242,8 +243,9 @@ questions; it sharpens the issue without changing what its author asked for.
   Stage 1 (one that does not answer stops the run). `no guesses` → Stage 1c with
   the clarified body; any `guess: ` line → **Stage 1d** with those lines. On a
   `needs-answer` issue, see Stage 1d's label rules. Don't rewrite again here.
-- Split into an **epic**: **stop** with outcome `split`, reporting the
-  sub-issues, each resolvable on its own (label rules: Stage 1d).
+- Split into an **epic**: **stop** with outcome `split`. Report the sub-issue
+  numbers/URLs and say each one can be resolved on its own (label rules: Stage
+  1d).
 - Stopped because the original could **not be preserved**: **stop** with
   outcome `stopped`, naming why.
 
@@ -611,7 +613,8 @@ branch on this name alone:
 - **`stopped`** — any other ending: name the stage and why, and what is left
   open, uncommitted edits included.
 
-Then the details: Stage 0's CI mode; the issue URL; the vetting verdict and its
+Then the details: whether GitHub enforced CI on the default branch or the run
+merged on observed green CI only (Stage 0); the issue URL; the vetting verdict and its
 evidence; any Stage 1b rewrite or split; each open question Stage 1d settled
 (by the user, or on a recommendation with its evidence) or left open, and any
 `needs-answer` label added, removed or failing to remove; Stage 1c's verdict
