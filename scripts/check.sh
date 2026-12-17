@@ -231,7 +231,11 @@ import sys
 # - a word that has a quote or backslash inside or against it and, with them
 #   taken out, holds diff, --cached, --staged or an undoing flag fails;
 # - no flag that undoes one of the three may stand anywhere in the unit, with
-#   or without quotes and backslashes inside it.
+#   or without quotes and backslashes inside it, and nothing that starts with
+#   a dash, a lone -- apart, may follow the listed options before the line
+#   ends or a ; & | ) or backtick stands (git takes an abbreviated option);
+# - a quote left open at a line end fails, and keeps the next line in the
+#   same unit.
 # The one exemption is a --cached or --staged that another git subcommand
 # written just as plainly takes (git rm --cached).
 # A word the shell builds by expansion (a variable, braces, an alias) is
@@ -257,19 +261,27 @@ CONTINUED = re.compile(r"(?<!\\)(?:\\\\)*\\\n[ \t>]*")
 TAIL = "; a git setting could hide a staged change from it"
 
 
+def open_quote(text):
+    """Return whether text holds an odd number of ' or of "."""
+    return text.count("'") % 2 == 1 or text.count('"') % 2 == 1
+
+
 def units(text):
     """Yield (offset, unit) for each fence line and each paragraph of text."""
     chars = list(text)
     fenced = [False] * len(chars)
     for fence in FENCE.finditer(text):
         fenced[fence.start():fence.end()] = [True] * (fence.end() - fence.start())
+    start = 0
     for i, char in enumerate(chars):
-        # A continued line stays in one unit with the line it continues onto.
-        if char != "\n" or (len(text[:i]) - len(text[:i].rstrip("\\"))) % 2:
+        # A continued line stays in one unit with the line it continues onto,
+        # and so does a line that leaves a quote open.
+        if char != "\n" or (len(text[:i]) - len(text[:i].rstrip("\\"))) % 2 or open_quote(text[start:i]):
             continue
         rest = text[i + 1:].split("\n", 1)[0]
         if fenced[i] or not rest.strip() or (i + 1 < len(fenced) and fenced[i + 1]):
             chars[i] = "\0"
+            start = i + 1
     offset = 0
     for unit in "".join(chars).split("\0"):
         yield offset, unit
@@ -289,12 +301,27 @@ def check(text):
             count += 1
             errors.append((line, "on a line a backslash continues; write it on one line"))
             continue
+        if any(open_quote(unit[:end.start()]) for end in re.finditer(r"\n", unit)):
+            count += 1
+            errors.append((line, "in a unit where a quote stays open across a line end; "
+                           "write it on one line"))
+            continue
         covered = {}
         for match in ACCEPTED.finditer(unit):
             options = match.group(1).split()
             if set(options) <= ALLOWED:
                 for staged in STAGED.finditer(unit, match.start(1), match.end(1)):
                     covered[staged.start()] = options
+                # Git takes a unique prefix of a long option, so no list of
+                # undoing spellings is complete: nothing after the options may
+                # look like an option at all, up to the end of the command.
+                tail = re.split(r"[\n;&|)`]", unit[match.end(1):], maxsplit=1)[0]
+                extra = [word for word in QUOTING.sub("", tail).split() if word.startswith("-") and word != "--"]
+                if extra:
+                    count += 1
+                    errors.append((text.count("\n", 0, offset + match.start()) + 1,
+                                   "with " + " ".join(extra) + " after its listed options, "
+                                   "which this check cannot read" + TAIL))
         exempt = {match.start(1) for match in OTHER.finditer(unit)} - set(covered)
         undone = sorted({match.group(0) for match in UNDOES.finditer(unit)}
                         | {match.group(0) for match in UNDOES.finditer(bare)})
@@ -354,6 +381,12 @@ FORMS = [
     (True, "```bash\ngit diff --cach\"ed\"\n```\n"),
     (True, "```bash\ngit diff --no-relative --ca\\ched\n```\n"),
     (True, "```bash\ngit grep -e --cached'-flag'; git diff --cach''ed --quiet\n```\n"),
+    (True, f"```bash\ngit diff --cached {F} HEAD --relat\n```\n"),
+    (True, f"Run `git diff --cached {F} HEAD --ext-dif` first.\n"),
+    (True, f"```bash\ngit diff --cached {F} HEAD --ignore-submod=all\n```\n"),
+    (True, f"```bash\ngit diff --cached {F} -G'a\nb' --relative\n```\n"),
+    (True, "```bash\ngit diff -G'a\nb' --cached\n```\n"),
+    (True, "    git diff -G'a\n\n    b' --cached\n"),
     (True, "Run `git rm --cached'x'; git diff --cach''ed` first.\n"),
     (True, f"```bash\ngit diff --cached {F} --rel\\\native\n```\n"),
     (True, "```bash\ngit diff --cac\\\nhed\n```\n"),
