@@ -543,7 +543,8 @@ PY
 # so a fix to one stub cannot leave the cases answering differently, and write
 # each in one cat > bin/gh <<'GH_STUB' heredoc, the form this check compares.
 # Outside it, a scaffold may name gh only on a line that starts with # or is
-# chmod +x bin/gh. This catches an edit that names the stub, not every one.
+# chmod +x bin/gh. This catches an edit that names the stub on any other line,
+# not every edit.
 python3 - <<'PY'
 import collections
 import glob
