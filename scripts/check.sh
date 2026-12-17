@@ -223,10 +223,13 @@ import sys
 # backtick, a # or a lone -- after a blank, the end of a fence line (unless a
 # backslash continues it) or of a paragraph. Outside a fence a line break is a
 # blank, since prose wraps a code span. Quotes are not read, so a mark inside
-# one ends the command early. That only shortens where the flags may stand:
-# the check fails closed.
+# one ends the command early. For a command already seen to be a staged diff,
+# that only shortens where the flags may stand, so a doubt fails. The one way
+# past: an end mark or another git between diff and --cached hides that the
+# diff is staged (git diff $(git merge-base a b) --cached). Write --cached
+# first.
 FENCE = re.compile(r"^[ \t>]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t>]*\1[ \t]*$", re.M | re.S)
-GIT = re.compile(r"(?<![\w-])git(?![\w-])")
+GIT = re.compile(r"(?<![\w.-])git(?![\w-])")
 END = re.compile(r"[\0;&|)`]|\s#|\s--(?=\s|$)")
 # diff itself: diff-index and diff-files are separate commands this check does
 # not cover.
@@ -250,7 +253,9 @@ def marked(text):
         if char != "\n":
             continue
         if fenced[i]:
-            if i and text[i - 1] == "\\":
+            # An odd run of backslashes continues the line; an even run is
+            # escaped backslashes, and the line ends.
+            if (len(text[:i]) - len(text[:i].rstrip("\\"))) % 2:
                 chars[i - 1] = chars[i] = " "
             else:
                 chars[i] = "\0"
