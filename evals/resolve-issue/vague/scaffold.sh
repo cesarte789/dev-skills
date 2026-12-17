@@ -195,6 +195,14 @@ def rest_comment(c):
             "author_association": c["authorAssociation"], "created_at": c["createdAt"]}
 
 
+# resolve-issue's Stage 0 counts of required checks, from branch protection and
+# from rulesets; without jq, only these two get a length.
+STAGE0_COUNTS = {
+    '(.protection.required_status_checks // {}) | (.contexts // []) + [(.checks // [])[].context] | length',
+    '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[]] | length',
+}
+
+
 def run_jq(expr, data):
     """Apply a --jq expression. Uses a jq binary when one is on PATH, else
     the expressions resolve-issue and rewrite-issue use."""
@@ -206,8 +214,8 @@ def run_jq(expr, data):
         return p.stdout
     if "_Original issue, preserved before rewrite:_" in expr:
         return "_Original issue, preserved before rewrite:_\n\n**%s**\n\n%s\n" % (data["title"], data["body"])
-    if expr.strip().endswith("length"):
-        return "0\n"  # Stage 0 counts: the stub's main has no required checks
+    if expr.strip() in STAGE0_COUNTS:
+        return "0\n"  # the stub's main has no required checks
     m = re.fullmatch(r'\s*\.(\w+)(\s*//\s*"")?\s*', expr)
     if m:
         v = data.get(m.group(1)) if isinstance(data, dict) else None
