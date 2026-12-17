@@ -422,9 +422,10 @@ or a run of this skill removes the label.
 Validity is not worth, and everything after this stage builds. Run it after
 Stages 1b and 1d, never before, and only when the issue would **grow the
 system** permanently: a new table or migration, endpoint, module, route or tab,
-skill or workflow, or dependency, or a feature bolted beside an existing one.
-**Skip it**, saying so in the report, for a bug fix, correction,
-simplification, removal, doc update or test. In a middle case, run it.
+skill or workflow, or dependency, or a feature bolted beside an existing one
+rather than deepening it. **Skip it otherwise**, saying so in the report: a bug
+fix, correction, simplification, removal, doc update or test has already paid
+for itself. When in doubt about a middle case, run it.
 
 Run the **evaluate-issue** skill on the issue number:
 
