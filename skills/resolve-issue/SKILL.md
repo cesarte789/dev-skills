@@ -239,10 +239,11 @@ the **rewrite-issue** skill on the issue number, followed by the reader's
 `guess: ` lines alone, each through Stage 1d's **screen** first, as its open
 questions; it sharpens the issue without changing what its author asked for.
 
-- Rewritten **in place** (or left untouched): run one fresh reader on it, as in
-  Stage 1 (one that does not answer stops the run). `no guesses` → Stage 1c with
-  the clarified body; any `guess: ` line → **Stage 1d** with those lines. On a
-  `needs-answer` issue, see Stage 1d's label rules. Don't rewrite again here.
+- Rewritten **in place** (or left untouched): run one fresh reader on the issue
+  as it now stands, as in Stage 1 (one that does not answer stops the run).
+  `no guesses` → Stage 1c with the clarified body; any `guess: ` line →
+  **Stage 1d** with those lines. On a `needs-answer` issue, see Stage 1d's label
+  rules. Don't rewrite again here.
 - Split into an **epic**: **stop** with outcome `split`. Report the sub-issue
   numbers/URLs and say each one can be resolved on its own (label rules: Stage
   1d).
