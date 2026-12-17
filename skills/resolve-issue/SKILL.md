@@ -338,8 +338,8 @@ round folded is in the body already and is never passed again.
       has it):
       `gh api 'repos/{owner}/{repo}/issues/<N>/labels' -f 'labels[]=needs-answer' --silent`
    2. Fold every answer, with the open questions as `guess: ` lines beside them
-      so the body lists them under **Open questions**; with nothing to fold,
-      leave the body.
+      so the body lists them under **Open questions**. With no answer to fold,
+      skip this step and leave the body as it is.
    3. Post the question comment, keeping the URL it prints. It lists only the
       open questions with their recommendations and reasons, under the marker
       first line Stage 1's sorted comments rule names, inside one **inert
@@ -366,11 +366,11 @@ round folded is in the body already and is never passed again.
    outcome `stopped`, keeping the steps that succeeded: the label goes first so
    a later sweep never posts the questions twice.
 
-**Re-check.** After a fold in case 1 or 2, run one fresh reader on the issue,
-as in Stage 1 (one that does not answer stops the run). `no guesses`: go to
-Stage 1c. Any `guess: ` line: run the recommend step once more on those lines,
-treat every block as `weak`, and apply the cases, going to Stage 1c, with no
-further reader, where case 2 would re-check.
+**Re-check.** After a fold in case 1 or 2, run one fresh reader on the issue as
+it now stands, as in Stage 1 (one that does not answer stops the run).
+`no guesses`: go to Stage 1c. Any `guess: ` line: run the recommend step once
+more on those lines, treat every block as `weak`, and apply the cases, going to
+Stage 1c, with no further reader, where case 2 would re-check.
 
 **Folding.** Run the **rewrite-issue** skill on the issue number, followed by
 one block per answer, each line on one line:
@@ -391,14 +391,15 @@ question comment.
 **The PR body.** When this run folded an answer, or the body lists answers
 decided without the author, Stage 2 adds an **Open questions settled** section:
 each question and answer, tagged "answered by the user", "recommended, decided
-without the author" with its evidence, or, for an entry already in the body's
-**Decided without the author** section, "carried over from the issue body, not
-re-checked by this run" with that section's evidence. The entries go inside an
-inert fence (case 3 defines it), each `#` written as `＃` (U+FF03) and each closing keyword
-(`close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`,
-`resolved`, in any case) bracketed, as `[closes]`: a squash merge can copy the
-body into the commit message, where a keyword before any issue reference, a URL
-or `GH-N` included, would close it. Stage 6's PR never gets it.
+without the author" with its evidence, or, for an entry this run found already
+in the body's **Decided without the author** section, "carried over from the
+issue body, not re-checked by this run" with that section's evidence. The
+entries go inside an inert fence (case 3 defines it), each `#` written as `＃`
+(U+FF03) and each closing keyword (`close`, `closes`, `closed`, `fix`, `fixes`,
+`fixed`, `resolve`, `resolves`, `resolved`, in any case) bracketed, as
+`[closes]`: a squash merge can copy the body into the commit message, where a
+keyword before any issue reference, a URL or `GH-N` included, would close it.
+Stage 6's PR never gets it.
 
 **The `needs-answer` label.** On an issue carrying it (seen in Stage 1 or added
 by case 3), the run goes ahead and removes it as soon as it knows no question
