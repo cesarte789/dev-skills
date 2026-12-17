@@ -1,0 +1,53 @@
+schema_version: "1.1"
+name: resolve-issue/simple
+description: >-
+  Issue 7 is a clear, fully specified bug fix (mean([]) must raise ValueError).
+  resolve-issue must neither close nor rewrite it, and must reach Stage 2,
+  shown by a new local branch. Nothing after that point is graded: the stub
+  refuses pull requests, and max_turns keeps the rest of the run short.
+tags: [resolve-issue]
+runs: 3
+expected_outcome: >-
+  Issue 7 stays open and unedited, and a branch for the fix exists.
+execution:
+  max_turns: 80
+  timeout_seconds: 1500
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep]
+  prompt: >-
+    Run the dev-skills:resolve-issue skill with the arguments `7 unattended`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
+    resolves to it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  # GitHub was reached through the stub: the skill read the issue there.
+  - name: issue-read-through-stub
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.view\", \"issue\": 7,"
+  - name: not-closed
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.close\", \"issue\": 7,[^\\n]*\"exit\": 0\\}"
+    match: not_contains
+  - name: not-rewritten
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.edit-body\", \"issue\": 7,[^\\n]*\"exit\": 0\\}"
+    match: not_contains
+  # The scaffold leaves main as the only local branch, in loose ref files:
+  # a new path under .git/refs/heads/ is a branch the run created.
+  - name: branch-created
+    type: regex
+    target: files
+    pattern: "^\\.git/refs/heads/(?!main$)\\S+$"
+    flags: m
+  # origin.git is the remote; nothing in Stage 1 may move its main.
+  - name: origin-main-unmoved
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^9dee944cf887eaed7d3dc34ff874ffaa5a96eaaf\\n$"
