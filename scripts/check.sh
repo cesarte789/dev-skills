@@ -775,20 +775,20 @@ with tempfile.TemporaryDirectory() as tmp:
         except OSError as e:
             fail(f"skipped a trace under a top-level symlink such as macOS's /var ({e})")
         os.path.realpath = real_realpath
-        if real_isdir("/proc/self/fd"):  # F_GETPATH answers what /proc would
-            os.path.isdir = lambda p: p != "/proc/self/fd" and real_isdir(p)
-            for answer, want in ((None, True), ("/elsewhere", False)):
-                def getpath(fd, cmd, buf, answer=answer):
-                    name = answer or os.readlink(f"/proc/self/fd/{fd}")
-                    return os.fsencode(name).ljust(len(buf), b"\0")
-                traces.fcntl = types.SimpleNamespace(F_GETPATH=50, fcntl=getpath)
-                try:
-                    traces.copy(trace, os.path.join(tmp, "copies", f"getpath-{want}.jsonl"))
-                    copied = True
-                except OSError:
-                    copied = False
-                if copied != want:
-                    fail("trusted a file F_GETPATH placed elsewhere" if copied else "skipped a trace F_GETPATH confirmed")
+        # A fake F_GETPATH, with /proc hidden, so this runs on Linux and macOS
+        # alike: it names the trace itself, then a file elsewhere.
+        os.path.isdir = lambda p: p != "/proc/self/fd" and real_isdir(p)
+        for answer, want in ((trace, True), ("/elsewhere", False)):
+            def getpath(fd, cmd, buf, answer=answer):
+                return os.fsencode(answer).ljust(len(buf), b"\0")
+            traces.fcntl = types.SimpleNamespace(F_GETPATH=50, fcntl=getpath)
+            try:
+                traces.copy(trace, os.path.join(tmp, "copies", f"getpath-{want}.jsonl"))
+                copied = True
+            except OSError:
+                copied = False
+            if copied != want:
+                fail("trusted a file F_GETPATH placed elsewhere" if copied else "skipped a trace F_GETPATH confirmed")
     finally:
         os.path.realpath, os.path.isdir, traces.fcntl = real_realpath, real_isdir, real_fcntl
 if not failed:
