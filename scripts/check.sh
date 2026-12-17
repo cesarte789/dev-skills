@@ -654,13 +654,13 @@ sys.exit(1 if failed else 0)
 PY
 
 # The evals workflow copies each run's trace into its artifact when asked. The
-# copy must never fail or hang the job (each run here gets 60 seconds), and
-# must take only a regular file reached through no symlink and with no other
-# link, so that no other file on the runner reaches a public artifact. It
-# copies each trace byte for byte, keeps the first of two traces with one
-# target, and prints no value from the results into the public job log but a
-# run's sanitized target. This pins a fixed set of results; it is not an
-# exhaustive test.
+# copy must never fail or hang the job (each run here gets 60 seconds), and must
+# take only a regular file reached through no symlink below its top-level
+# directory and with no other link, so that no other file on the runner reaches
+# a public artifact. It copies each trace byte for byte, keeps the first of two
+# traces with one target, and prints no value from the results into the public
+# job log but a run's sanitized target. This pins a fixed set of results; it is
+# not an exhaustive test.
 python3 - <<'PY'
 import json
 import os
@@ -746,8 +746,49 @@ with tempfile.TemporaryDirectory() as tmp:
                 fail(f"{target} does not hold the bytes of {want[target]}")
     if MARKER in run.out or ARM in run.out:
         fail("printed a value it read from the result into the public job log")
+
+# The workflow runs on macOS, which this CI does not: simulate its two
+# differences. /tmp and /var are system symlinks at the top level, and fcntl's
+# F_GETPATH, not /proc, names the file a descriptor opened.
+import importlib.util
+import types
+spec = importlib.util.spec_from_file_location("eval_traces", "scripts/eval-traces.py")
+traces = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(traces)
+real_realpath, real_isdir, real_fcntl = os.path.realpath, os.path.isdir, traces.fcntl
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = real_realpath(tmp)
+    top, rest = tmp.split(os.sep, 2)[1:]
+    os.mkdir(os.path.join(tmp, "out"))
+    trace = os.path.join(tmp, "out", "trace.jsonl")
+    with open(trace, "w", encoding="utf-8") as f:
+        f.write("{}\n")
+    linked = os.path.join(os.sep + "linked-top", rest, "out", "trace.jsonl")
+    try:
+        os.path.realpath = lambda p: os.sep + top if p == os.sep + "linked-top" else real_realpath(p)
+        try:
+            traces.copy(linked, os.path.join(tmp, "copies", "linked.jsonl"))
+        except OSError as e:
+            fail(f"skipped a trace under a top-level symlink such as macOS's /var ({e})")
+        os.path.realpath = real_realpath
+        if real_isdir("/proc/self/fd"):  # F_GETPATH answers what /proc would
+            os.path.isdir = lambda p: p != "/proc/self/fd" and real_isdir(p)
+            for answer, want in ((None, True), ("/elsewhere", False)):
+                def getpath(fd, cmd, buf, answer=answer):
+                    name = answer or os.readlink(f"/proc/self/fd/{fd}")
+                    return os.fsencode(name).ljust(len(buf), b"\0")
+                traces.fcntl = types.SimpleNamespace(F_GETPATH=50, fcntl=getpath)
+                try:
+                    traces.copy(trace, os.path.join(tmp, "copies", f"getpath-{want}.jsonl"))
+                    copied = True
+                except OSError:
+                    copied = False
+                if copied != want:
+                    fail("trusted a file F_GETPATH placed elsewhere" if copied else "skipped a trace F_GETPATH confirmed")
+    finally:
+        os.path.realpath, os.path.isdir, traces.fcntl = real_realpath, real_isdir, real_fcntl
 if not failed:
-    print(f"scripts/eval-traces.py copies only the traces it must, byte for byte, prints no value it read but a sanitized target, and never fails or hangs, on {len(UNREADABLE) + 1} fixed results")
+    print(f"scripts/eval-traces.py copies only the traces it must, byte for byte, prints no value it read but a sanitized target, and never fails or hangs, on {len(UNREADABLE) + 1} fixed results and on a simulated macOS")
 sys.exit(1 if failed else 0)
 PY
 
