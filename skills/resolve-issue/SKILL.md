@@ -502,11 +502,23 @@ compound step still runs.
 **Then compound** — only after a confirmed merge, and only when a polish round
 fixed a finding: run the **compound** skill on the merged PR, passing the
 findings `polish-pr` reported as fixed or dismissed per round. It polishes and
-merges, or leaves open and says why, its own guard PRs: never polish or merge one here. It
-changes no outcome. Afterwards, if the tree is not clean on `<default>`, discard
-what `compound` left (`git reset --hard && git clean -fd`, then
-`git checkout '<default>' && git pull --ff-only`), say what was discarded, and
-end on `<default>` synced to the last merge.
+merges, or leaves open and says why, its own guard PRs: never polish or merge one here. Its
+own result changes no outcome. Afterwards, read the tree it left:
+
+```bash
+git status --porcelain
+```
+
+- **Nothing listed**: return to `<default>`
+  (`git checkout '<default>' && git pull --ff-only`), which also leaves a clean
+  guard branch `compound` stayed on, and end on `<default>` synced to the last
+  merge.
+- **Anything listed, or a status that fails**: discard nothing. A file in the
+  tree may be a person's or another process's, whenever it appeared, and
+  `compound` may have stopped before it wrote anything. Run no reset, clean,
+  stash, checkout or pull. The outcome is `stopped`, naming the paths or the
+  error, the branch the checkout is on, the PR as already merged (never merge
+  it again) and each guard PR with its state.
 
 ## Stage 5 — Reject: comment the verdict, then close
 
@@ -604,7 +616,7 @@ Open with exactly one outcome; callers (`simplify-loop`, `resolve-issues`)
 branch on this name alone:
 
 - **`merged`** — `polish-pr` merged the PR in Stage 3, and Stage 4 confirmed
-  the issue closed.
+  the issue closed and did not stop on the tree `compound` left.
 - **`rejected`** — Stage 5 closed the issue, and no PR from this run is left
   open (Stage 6 merged its PR, or was skipped).
 - **`split`** — Stage 1b, or a Stage 1d fold, split the issue; list the

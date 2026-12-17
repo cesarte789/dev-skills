@@ -357,7 +357,8 @@ Otherwise the issue is `stopped`, and the queue acts on nothing about that PR.
 
 **Return to `<default>`.** Whenever a PR leaves the queue, merged, closed or
 `stopped`, put the main checkout back on `<default>`, synced, before the next
-step that needs it:
+step that needs it. The one exception is step 5's stop on the tree `compound`
+left, which leaves the checkout as it is:
 
 ```bash
 git checkout '<default>' && git pull --ff-only && git fetch --prune
@@ -442,9 +443,9 @@ else is `stopped`.
 
    Confirm the issue went to closed. Then run `compound` as `resolve-issue`'s
    Stage 4 says, passing the findings the lane reported and any from the step 4
-   re-polish. Then clean up after it as that same Stage 4 does: discard what
-   it left, report what was discarded, and return to `<default>` again before
-   the next PR.
+   re-polish. Then read the tree it left as that same Stage 4 does. A clean
+   tree returns to `<default>` again before the next PR. A dirty or unreadable
+   one stays as it is and is `stopped`, with the PR reported as merged.
 
    A Stage 6 PR instead waits for green CI on its head, as `resolve-issue`'s
    Stage 6 waits, counted from step 2's push, or from now when nothing was
@@ -484,7 +485,7 @@ Any `stopped`, from a lane or from the queue, freezes the queue at once:
 - **Nothing more is merged.** A PR the queue is partway through (rebased,
   re-polishing or waiting on CI) stops where it is. So does a `compound` run
   the queue is partway through: a guard PR it has opened stays open as it is,
-  and the queue cleans up after it as stage 6 step 5 says.
+  and the queue reads the tree it left as stage 6 step 5 says.
 - **No new issue starts.** Stage 6 says what happens to deferred issues.
 - **Running lanes are not interrupted.** An issue in flight finishes
   `resolve-issue` in stop-before-merge mode. It may still rewrite, evaluate or
@@ -590,4 +591,6 @@ the sweep, verbatim. In lane mode, they come from the `suggestion: ` lines
 lanes returned, the queue's `compound` runs, and every `resolve-issue` run in
 the deferred phase. In a consuming repo
 these are the only way a flaw in these skills reaches a human. End on
-`<default>`, synced to the last merge, unless stage 1 stopped the sweep.
+`<default>`, synced to the last merge, unless stage 1 stopped the sweep, or a
+`stopped` on the tree `compound` left (stage 6 step 5, or `resolve-issue`'s
+Stage 4) ended it with the checkout as it was.
