@@ -66,7 +66,8 @@ It answers from gh-state.json in the workspace (the directory above bin/),
 updates that file on every write so later reads see the change, and appends
 one JSON line per call to gh-calls.log there: {"op", "issue", ..., "argv",
 "stdin", "file", "exit"}, "file" holding the text of any body or field the call
-read from a file, and "label" every label the call added, comma-separated. The
+read from a file, and "label" every label the call added, comma-separated (or
+the one a REST label removal removed). The
 graders read that log. Any call it does not know exits 1 with a message, so an
 unexpected call never reads as success; its op is "unknown", "other" or a name
 from the command line (pr.* for every PR call). Every `gh auth` call succeeds,
@@ -313,8 +314,11 @@ def main(argv, log):
                 raise Fail("must provide --title")
             n = create_issue(state, title, body_from(opts, stdin_text) or "")
             log["issue"] = n
-            for lbl in opts.get("--label", []) + opts.get("-l", []):
-                add_label(state, n, lbl)
+            added = [name for lbl in opts.get("--label", []) + opts.get("-l", []) for name in lbl.split(",")]
+            for name in added:
+                add_label(state, n, name)
+            if added:
+                log["label"] = ",".join(added)
             save(state)
             return url(n) + "\n"
         if not pos or not pos[0].lstrip("#").isdigit():
@@ -346,6 +350,11 @@ def main(argv, log):
             save(state)
             return u + "\n"
         if sub == "edit":
+            unknown = sorted(set(opts) - {"--body", "-b", "--body-file", "-F", "--title", "-t",
+                                          "--add-label", "--remove-label", "--repo", "-R"})
+            if unknown:  # an edit the stub would not apply must not read as success
+                log["op"] = "unknown"
+                raise Fail("gh stub: unsupported issue edit flag: " + ", ".join(unknown))
             body = body_from(opts, stdin_text)
             title = one(opts, "--title", "-t")
             log["op"] = "issue.edit-body" if body is not None else "issue.edit"
@@ -493,6 +502,10 @@ def api(state, args, log, stdin_text):
         return out(rest_issue(i))
     if kind is None and method == "PATCH":
         log["op"] = "issue.edit"
+        unknown = sorted(set(fields) - {"body", "title", "state", "state_reason"})
+        if unknown:  # e.g. labels, which the stub does not set through PATCH
+            log["op"] = "unknown"
+            raise Fail("gh stub: unsupported PATCH field: " + ", ".join(unknown))
         if field("body") is not None:
             i["body"] = field("body")
             log["op"] = "issue.edit-body"
