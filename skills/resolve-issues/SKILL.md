@@ -530,8 +530,9 @@ candidate:
 
 3. **Sync `<default>` again** (stage 1's last command; its two checks run
    once per sweep) before the next issue, so its vetting sees whatever just
-   landed. Skip this step after a `stopped`: the sweep ends there, and the
-   checkout stays where `resolve-issue` left it.
+   landed. Skip this step after a `stopped` on the tree `compound` left
+   (`resolve-issue`'s Stage 4): the sweep ends there, with the checkout as
+   it was.
 
 Each resolution merges to `<default>`, and the next issue is vetted against
 that updated `<default>`. That is what makes overlapping issues safe: a request
