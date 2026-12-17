@@ -62,7 +62,8 @@ unavailable. When the override marks an operation unavailable, or one is
 unavailable for the reference, never run or improvise it:
 
 - **start the branch**, **commit the change**, **open the PR**, and
-  **default branch** when the built-in **start the branch** will run: right
+  **default branch** and **staged changes** when the built-in
+  **start the branch** will run: right
   after **read the issue**, and before Step 2, check that all of them are
   available for this reference. If any isn't, stop before doing any work and
   report `generate-pr-from-issue stopped: <operation> unavailable`, naming the
@@ -91,15 +92,31 @@ The entries:
   `git ls-remote --symref origin HEAD` names it in its
   `ref: refs/heads/<default>` line (or `gh repo view --json defaultBranchRef`).
   Only the built-in **start the branch** needs it.
+- **staged changes** — whether the index already holds staged changes:
+  `git diff --cached --quiet`. Exit status 0 means nothing is staged, 1 means
+  something is, and any other status means the index could not be checked.
+  Only the built-in **start the branch** needs it.
 - **start the branch** — a new branch off **default branch**:
   `git fetch origin --quiet && git checkout -b '<branch>' 'refs/remotes/origin/<default>'`
 - **commit the change** — stage exactly the files the change created, modified
   or deleted, each path single-quoted (not `git add -A`, so unrelated untracked
-  files stay out), then commit with a conventional-commit message on stdin,
-  ending with the Co-Authored-By trailer used in this repo:
+  files stay out):
 
   ```bash
   git add -- '<path>' ...
+  git diff --cached --name-status
+  git diff --cached
+  ```
+
+  The two diffs are the whole staged change, which is exactly what the commit
+  will hold. Read both in full. Every path and every hunk must belong to the
+  planned work: staging a path takes every edit in that file, the unrelated
+  ones included. On an unexpected path or hunk, an empty diff, or a diff that
+  fails, do not commit: Step 4 says how the run ends. Otherwise commit with a
+  conventional-commit message on stdin, ending with the Co-Authored-By trailer
+  used in this repo:
+
+  ```bash
   git commit -F - <<'MSG'
   <conventional-commit message>
   MSG
@@ -154,8 +171,16 @@ or out of scope to implement responsibly, post a clarification request with
 
 ## 2. Branch
 
-Run **start the branch** (never commit to the default branch). Name the branch
-for the work, e.g. `feat/<short-slug>` or `fix/<short-slug>`.
+When the built-in **start the branch** will run, read **staged changes**
+first. Changes staged before this run would ride into the commit and the PR
+unasked. Unless nothing is staged, stop before creating the branch and report
+`generate-pr-from-issue stopped: staged changes present`, or
+`generate-pr-from-issue stopped: staged changes could not be checked`. Leave
+the checkout and the index exactly as they are: unstage, stash and reset
+nothing. No commit, push, PR or issue comment follows this stop.
+
+Then run **start the branch** (never commit to the default branch). Name the
+branch for the work, e.g. `feat/<short-slug>` or `fix/<short-slug>`.
 
 ## 3. Implement
 
@@ -181,6 +206,11 @@ Run the relevant tests/build and make them pass before opening the PR.
 ## 4. Open the PR
 
 Run **commit the change**, then **open the PR** as a draft that links the issue.
+When **commit the change** refuses the staged change, stop and report
+`generate-pr-from-issue stopped: unexpected staged content`, naming each
+unexpected path, or `generate-pr-from-issue stopped: staged change could not be
+verified` for an empty or failed diff. Leave the branch, the index and the tree
+as they are. No commit, push, PR or issue comment follows this stop.
 
 A draft because review rounds push often and CI only has to pass on the result:
 `polish-pr` marks the PR ready once its review is clean, and a repo whose CI
