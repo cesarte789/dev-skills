@@ -222,12 +222,14 @@ import sys
 # A unit is a fence line (with the lines an odd run of backslashes continues it
 # onto) or a paragraph. A --cached or --staged in a unit that also holds the
 # word diff must stand in the accepted form: git diff followed directly by
-# long options only (-- then letters, digits, = and -), separated by blanks.
+# long options separated by blanks, each of them on the ALLOWED list below.
+# None on that list takes a value, so none can swallow the option after it.
 # The three flags must be among those options, and no flag that undoes one may
 # stand anywhere in the unit. The one exemption is a --cached or --staged that
 # another git subcommand written just as plainly takes (git rm --cached).
-# Anything else (a quote, a global option, a short option before the flags, a
-# code span that splits the command) fails, so nothing unread passes.
+# Anything else (a quote, a global option, a short or unlisted option before
+# the flags, a code span that splits the command, a staged diff on a line a
+# backslash continues) fails, so nothing unread passes.
 FENCE = re.compile(r"^[ \t>]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t>]*\1[ \t]*$", re.M | re.S)
 # diff itself: diff-index and diff-files are separate commands this check does
 # not cover.
@@ -237,6 +239,11 @@ ACCEPTED = re.compile(r"(?<![\w.-])git[ \t]+diff((?:[ \t]+--[a-z][a-z0-9=-]*)+)(
 OTHER = re.compile(r"(?<![\w.-])git[ \t]+(?!diff[ \t])[a-z][a-z-]*"
                    r"(?:[ \t]+(?!diff[ \t])[A-Za-z0-9=._/-]+)*?[ \t]+(--(?:cached|staged))(?![\w=-])")
 NEEDED = ("--no-relative", "--no-ext-diff", "--ignore-submodules=none")
+ALLOWED = set(NEEDED) | {
+    "--cached", "--staged", "--quiet", "--exit-code", "--name-only", "--name-status",
+    "--no-textconv", "--no-color", "--no-renames", "--binary", "--full-index",
+    "--stat", "--numstat", "--shortstat", "--summary", "--raw", "--patch", "--no-patch",
+}
 UNDOES = re.compile(r"(?<![\w-])(?:--relative|--ext-diff|--ignore-submodules(?!=none(?![\w=-])))(?:=[^\s)\"'`]*)?")
 
 
@@ -253,7 +260,7 @@ def units(text):
             # An odd run of backslashes continues the line; an even run is
             # escaped backslashes, and the line ends.
             if (len(text[:i]) - len(text[:i].rstrip("\\"))) % 2:
-                chars[i - 1] = chars[i] = " "
+                chars[i - 1] = chars[i] = "\1"
             else:
                 chars[i] = "\0"
         else:
@@ -271,11 +278,23 @@ checked = 0
 for path in sorted(glob.glob("skills/*/SKILL.md")):
     original = open(path, encoding="utf-8").read().replace("\r\n", "\n")
     for offset, unit in units(original):
-        if not DIFF_WORD.search(unit):
+        joined = unit.replace("\1", "")
+        if not DIFF_WORD.search(joined):
+            continue
+        if joined != unit:
+            # The shell joins a continued line with nothing between the halves,
+            # so a word may be split in two here. Read no such line.
+            if STAGED.search(joined):
+                number = original.count("\n", 0, offset) + 1
+                print(f"error: {path}:{number}: staged diff on a line a backslash continues; "
+                      "write it on one line", file=sys.stderr)
+                failed = True
             continue
         covered = {}
         for match in ACCEPTED.finditer(unit):
             options = match.group(1).split()
+            if not set(options) <= ALLOWED:
+                continue
             for staged in STAGED.finditer(unit, match.start(1), match.end(1)):
                 covered[staged.start()] = options
         exempt = {match.start(1) for match in OTHER.finditer(unit)}
@@ -286,8 +305,8 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
             checked += 1
             options = covered.get(staged.start())
             if options is None:
-                why = ("not written as git diff followed directly by its long options, "
-                       "with nothing else before them")
+                why = ("not written as git diff followed directly by long options "
+                       "this check lists as taking no value")
             else:
                 missing = [flag for flag in NEEDED if flag not in options]
                 why = "; ".join(part for part in (
