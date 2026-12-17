@@ -307,14 +307,14 @@ check makes the block `weak`. Every path any `reason: ` cites, `weak` ones
 included, must be a regular
 file git tracks: only `A-Z a-z 0-9 . _ / -`, at most 200 characters, no leading
 `-`, and `git --literal-pathspecs ls-files -s -- '<path>'` prints exactly one
-line naming it with mode `100644` or `100755`. Read it only after that check;
-a reason citing any other path, or whose check or read errors, becomes
+line naming it with mode `100644` or `100755`. Read it only after that check
+passes; a reason citing any other path, or whose check or read errors, becomes
 `no reason given`, and its block `weak`.
 
 **Screen.** Every question, `recommendation: ` and `reason: ` the run passes
 on, folds or posts, Stage 1b's `guess: ` lines included, is screened first:
-text holding a secret-shaped string (a credential, key, token or password) or
-text from a file git does not track becomes
+text holding a credential, key, token, password or other secret-shaped string,
+or text from a file git does not track, becomes
 `question withheld: it quoted a secret or an untracked file`,
 `no recommendation given` or `no reason given`, and its block `weak`. A
 withheld question is never asked or folded as answered: it stays open, posted
@@ -392,7 +392,7 @@ each question and answer, tagged "answered by the user", "recommended, decided
 without the author" with its evidence, or, for an entry already in the body's
 **Decided without the author** section, "carried over from the issue body, not
 re-checked by this run" with that section's evidence. The entries go inside an
-inert fence, each `#` written as `＃` (U+FF03) and each closing keyword
+inert fence (case 3 defines it), each `#` written as `＃` (U+FF03) and each closing keyword
 (`close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`,
 `resolved`, in any case) bracketed, as `[closes]`: a squash merge can copy the
 body into the commit message, where a keyword before any issue reference, a URL
