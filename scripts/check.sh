@@ -552,21 +552,21 @@ stub = re.compile(r"^cat > bin/gh <<'GH_STUB'\n(.*?)^GH_STUB$", re.S | re.M)
 suites = collections.defaultdict(dict)
 carriers = set()  # scaffolds with at least one GH_STUB heredoc
 failed = False
-for path in sorted(glob.glob("evals/*/*/scaffold.sh")):
+scaffolds = {path: path.split("/")[1] for path in sorted(glob.glob("evals/*/*/scaffold.sh"))}
+for path, suite in scaffolds.items():
     text = open(path, encoding="utf-8").read()
     found = stub.findall(text)
     if found:
         carriers.add(path)
-        suites[path.split("/")[1]]  # the suite carries a stub
+        suites[suite]  # the suite carries a stub
     writes = re.search(r"""(?:>>?|\b(?:cp|mv|ln|install|tee|sed|perl)\b[^\n]*?)\s*['"]?[^\s'"]*bin/gh(?![\w.-])""",
                        stub.sub("", text))  # a redirect into bin/gh, or a command that may write it, beside the heredoc
     if len(found) > 1 or writes:
         print(f"error: {path}: redirects into bin/gh or names it in a cp, mv, ln, install, tee, sed or perl command outside one cat > bin/gh <<'GH_STUB' heredoc", file=sys.stderr)
         failed = True
     elif found:
-        suites[path.split("/")[1]][path] = found[0]
-for path in sorted(glob.glob("evals/*/*/scaffold.sh")):
-    suite = path.split("/")[1]
+        suites[suite][path] = found[0]
+for path, suite in scaffolds.items():
     if suite in suites and path not in carriers:  # a stub deleted, or its delimiter renamed
         print(f"error: {path}: writes no bin/gh stub, though other {suite} scaffolds do", file=sys.stderr)
         failed = True
