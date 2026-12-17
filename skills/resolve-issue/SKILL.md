@@ -384,8 +384,9 @@ evidence: <the evidence, for a recommended answer only>
 ```
 
 then the open questions as `guess: ` lines, if any. Each question is the run's
-own `guess: ` line as the screen left it; each answer and evidence come from
-the checked block or the user, line breaks joined into spaces. If it does not
+own `guess: ` line as the screen left it; pass each answer and its evidence as
+the recommend step's checked block or the user gave it, with any line breaks
+joined into spaces so each field stays on one line. If it does not
 rewrite in place, end as Stage 1b does (`split` or `stopped`), posting no
 question comment.
 
