@@ -474,7 +474,7 @@ to the head it reviewed, never forcing a merge GitHub refuses.
 
 - `merged`: Stage 4, reporting any `default branch not synced: …` line after
   it.
-- Clean, in stop-before-merge mode: record the commit it reviewed and pushed
+- Clean (in stop-before-merge mode, polish-pr met its done condition): record the commit it reviewed and pushed
   (`git rev-parse HEAD` on the PR branch it left checked out, not the PR's head
   on GitHub, which a later push may have moved), then Stage 4.
 - Any other ending (`clean, not marked ready: …` and
@@ -494,7 +494,7 @@ compound step still runs.
 **Then compound** — only after a confirmed merge, and only when a polish round
 fixed a finding: run the **compound** skill on the merged PR, passing the
 findings `polish-pr` reported as fixed or dismissed per round. It polishes and
-merges, or leaves open, its own guard PRs: never polish or merge one here. It
+merges, or leaves open and says why, its own guard PRs: never polish or merge one here. It
 changes no outcome. Afterwards, if the tree is not clean on `<default>`, discard
 what `compound` left (`git reset --hard && git clean -fd`, then
 `git checkout '<default>' && git pull --ff-only`), say what was discarded, and
@@ -523,7 +523,7 @@ gh issue close <N> --reason "not planned"
 Close without a second comment, then remove a `needs-answer` label (Stage 1d).
 If the comment fails to post, stop and report rather than close an issue with
 no reason on it. Never soften a rejection into "leave it open for a human": if
-you cannot state a criterion it fails or a decline, it belongs in Stage 2, or
+you cannot state a criterion it fails or a decline with its reasoning, it belongs in Stage 2, or
 Stages 1b and 1d when only #5 fails. Open no PR in this stage: a rejection's only
 PR is Stage 6's comment-only one.
 
@@ -617,7 +617,7 @@ evidence; any Stage 1b rewrite or split; each open question Stage 1d settled
 `needs-answer` label added, removed or failing to remove; Stage 1c's verdict
 and comment URL, or why it was skipped, and what a *narrow it* verdict cut; the
 PR URL and polish iterations; the final test/build status; each guard PR
-`compound` opened with its state, or why none, and its **Plugin suggestions**
+`compound` opened with its state (merged, or left open and why), or why none, and its **Plugin suggestions**
 verbatim; on a rejection, Stage 6's file and PR URL, or why nothing was
-anchored; and anything left open. End on `<default>` as Stage 4 says, or in
-stop-before-merge mode as Arguments says.
+anchored; and anything left open. On the merge path, end on `<default>` as Stage 4 says; in
+stop-before-merge mode, end as Arguments says.
