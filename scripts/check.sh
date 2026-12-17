@@ -228,8 +228,8 @@ import sys
 #   git diff followed directly by long options separated by blanks, each of
 #   them on the ALLOWED list below. None on that list takes a value, so none
 #   can swallow the option after it. The three flags must be among them;
-# - a --cached or --staged that only shows once quotes and backslashes are
-#   taken out fails;
+# - a word that has a quote or backslash inside or against it and, with them
+#   taken out, holds diff, --cached, --staged or an undoing flag fails;
 # - no flag that undoes one of the three may stand anywhere in the unit, with
 #   or without quotes and backslashes inside it.
 # The one exemption is a --cached or --staged that another git subcommand
@@ -298,11 +298,15 @@ def check(text):
         exempt = {match.start(1) for match in OTHER.finditer(unit)} - set(covered)
         undone = sorted({match.group(0) for match in UNDOES.finditer(unit)}
                         | {match.group(0) for match in UNDOES.finditer(bare)})
-        written = [staged.start() for staged in STAGED.finditer(unit)]
-        if len(STAGED.findall(bare)) != len(written):
-            count += 1
-            errors.append((line, "spelled with quotes or backslashes inside the word" + TAIL))
-        for start in written:
+        # Word by word, so that one written --cached cannot stand in for a
+        # hidden one.
+        for word in re.split(r"[\s`]+", unit):
+            if QUOTING.search(word) and any(
+                    pattern.search(QUOTING.sub("", word)) for pattern in (STAGED, DIFF_WORD, UNDOES)):
+                count += 1
+                errors.append((line, "in a unit where diff, --cached, --staged or an undoing flag "
+                               "has quotes or backslashes inside or against the word" + TAIL))
+        for start in (staged.start() for staged in STAGED.finditer(unit)):
             if start in exempt:
                 continue
             count += 1
@@ -349,6 +353,8 @@ FORMS = [
     (True, "```bash\ngit di''ff --cached\n```\n"),
     (True, "```bash\ngit diff --cach\"ed\"\n```\n"),
     (True, "```bash\ngit diff --no-relative --ca\\ched\n```\n"),
+    (True, "```bash\ngit grep -e --cached'-flag'; git diff --cach''ed --quiet\n```\n"),
+    (True, "Run `git rm --cached'x'; git diff --cach''ed` first.\n"),
     (True, f"```bash\ngit diff --cached {F} --rel\\\native\n```\n"),
     (True, "```bash\ngit diff --cac\\\nhed\n```\n"),
     (True, f"    git diff --cached {F} HEAD --ext-\\\n    diff\n"),
