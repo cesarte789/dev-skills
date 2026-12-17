@@ -219,17 +219,23 @@ import re
 import sys
 
 # No shell parsing: one written form passes, and everything else fails.
-# A unit is a fence line (with the lines an odd run of backslashes continues it
-# onto) or a paragraph. A --cached or --staged in a unit that also holds the
-# word diff must stand in the accepted form: git diff followed directly by
-# long options separated by blanks, each of them on the ALLOWED list below.
-# None on that list takes a value, so none can swallow the option after it.
-# The three flags must be among those options, and no flag that undoes one may
-# stand anywhere in the unit. The one exemption is a --cached or --staged that
-# another git subcommand written just as plainly takes (git rm --cached).
-# Anything else (a quote, a global option, a short or unlisted option before
-# the flags, a code span that splits the command, a staged diff on a line a
-# backslash continues) fails, so nothing unread passes.
+# A unit is a fence line or a paragraph. It is examined when, with its quotes
+# and backslashes taken out, it holds the word diff and a --cached or --staged.
+# In an examined unit:
+# - a line that ends in an odd run of backslashes fails: the shell joins it to
+#   the next with nothing between, so a word may be split in two;
+# - each --cached or --staged must stand, as written, in the accepted form:
+#   git diff followed directly by long options separated by blanks, each of
+#   them on the ALLOWED list below. None on that list takes a value, so none
+#   can swallow the option after it. The three flags must be among them;
+# - a --cached or --staged that only shows once quotes and backslashes are
+#   taken out fails;
+# - no flag that undoes one of the three may stand anywhere in the unit, with
+#   or without quotes and backslashes inside it.
+# The one exemption is a --cached or --staged that another git subcommand
+# written just as plainly takes (git rm --cached).
+# A word the shell builds by expansion (a variable, braces, an alias) is
+# beyond any reading of the text, and this check does not claim it.
 FENCE = re.compile(r"^[ \t>]*(`{3,}|~{3,})[^\n]*\n(.*?)^[ \t>]*\1[ \t]*$", re.M | re.S)
 # diff itself: diff-index and diff-files are separate commands this check does
 # not cover.
@@ -244,7 +250,11 @@ ALLOWED = set(NEEDED) | {
     "--no-textconv", "--no-color", "--no-renames", "--binary", "--full-index",
     "--stat", "--numstat", "--shortstat", "--summary", "--raw", "--patch", "--no-patch",
 }
-UNDOES = re.compile(r"(?<![\w-])(?:--relative|--ext-diff|--ignore-submodules(?!=none(?![\w=-])))(?:=[^\s)\"'`]*)?")
+UNDOES = re.compile(r"(?<![\w-])(?:--relative|--ext-diff|--ignore-submodules(?!=none(?![\w=-])))(?:=[^\s)`]*)?")
+QUOTING = re.compile(r"[\"'\\]")
+# With the indentation of the next line, which Markdown strips from a code block.
+CONTINUED = re.compile(r"(?<!\\)(?:\\\\)*\\\n[ \t>]*")
+TAIL = "; a git setting could hide a staged change from it"
 
 
 def units(text):
@@ -254,56 +264,49 @@ def units(text):
     for fence in FENCE.finditer(text):
         fenced[fence.start():fence.end()] = [True] * (fence.end() - fence.start())
     for i, char in enumerate(chars):
-        if char != "\n":
+        # A continued line stays in one unit with the line it continues onto.
+        if char != "\n" or (len(text[:i]) - len(text[:i].rstrip("\\"))) % 2:
             continue
-        if fenced[i]:
-            # An odd run of backslashes continues the line; an even run is
-            # escaped backslashes, and the line ends.
-            if (len(text[:i]) - len(text[:i].rstrip("\\"))) % 2:
-                chars[i - 1] = chars[i] = "\1"
-            else:
-                chars[i] = "\0"
-        else:
-            rest = text[i + 1:].split("\n", 1)[0]
-            if not rest.strip() or (i + 1 < len(fenced) and fenced[i + 1]):
-                chars[i] = "\0"
+        rest = text[i + 1:].split("\n", 1)[0]
+        if fenced[i] or not rest.strip() or (i + 1 < len(fenced) and fenced[i + 1]):
+            chars[i] = "\0"
     offset = 0
     for unit in "".join(chars).split("\0"):
         yield offset, unit
         offset += len(unit) + 1
 
 
-failed = False
-checked = 0
-for path in sorted(glob.glob("skills/*/SKILL.md")):
-    original = open(path, encoding="utf-8").read().replace("\r\n", "\n")
-    for offset, unit in units(original):
-        joined = unit.replace("\1", "")
-        if not DIFF_WORD.search(joined):
+def check(text):
+    """Return (errors, count): one (line, reason) per bad staged diff in text, and how many it read."""
+    errors = []
+    count = 0
+    for offset, unit in units(text):
+        bare = QUOTING.sub("", CONTINUED.sub("", unit + "\n"))
+        if not DIFF_WORD.search(bare) or not STAGED.search(bare):
             continue
-        if joined != unit:
-            # The shell joins a continued line with nothing between the halves,
-            # so a word may be split in two here. Read no such line.
-            if STAGED.search(joined):
-                number = original.count("\n", 0, offset) + 1
-                print(f"error: {path}:{number}: staged diff on a line a backslash continues; "
-                      "write it on one line", file=sys.stderr)
-                failed = True
+        line = text.count("\n", 0, offset + len(unit) - len(unit.lstrip("\n"))) + 1
+        if CONTINUED.search(unit + "\n"):
+            count += 1
+            errors.append((line, "on a line a backslash continues; write it on one line"))
             continue
         covered = {}
         for match in ACCEPTED.finditer(unit):
             options = match.group(1).split()
-            if not set(options) <= ALLOWED:
+            if set(options) <= ALLOWED:
+                for staged in STAGED.finditer(unit, match.start(1), match.end(1)):
+                    covered[staged.start()] = options
+        exempt = {match.start(1) for match in OTHER.finditer(unit)} - set(covered)
+        undone = sorted({match.group(0) for match in UNDOES.finditer(unit)}
+                        | {match.group(0) for match in UNDOES.finditer(bare)})
+        written = [staged.start() for staged in STAGED.finditer(unit)]
+        if len(STAGED.findall(bare)) != len(written):
+            count += 1
+            errors.append((line, "spelled with quotes or backslashes inside the word" + TAIL))
+        for start in written:
+            if start in exempt:
                 continue
-            for staged in STAGED.finditer(unit, match.start(1), match.end(1)):
-                covered[staged.start()] = options
-        exempt = {match.start(1) for match in OTHER.finditer(unit)}
-        undone = sorted({match.group(0) for match in UNDOES.finditer(unit)})
-        for staged in STAGED.finditer(unit):
-            if staged.start() in exempt and staged.start() not in covered:
-                continue
-            checked += 1
-            options = covered.get(staged.start())
+            count += 1
+            options = covered.get(start)
             if options is None:
                 why = ("not written as git diff followed directly by long options "
                        "this check lists as taking no value")
@@ -314,10 +317,58 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
                     if missing else "",
                     "with " + " ".join(undone) if undone else "") if part)
             if why:
-                number = original.count("\n", 0, offset + staged.start()) + 1
-                print(f"error: {path}:{number}: staged diff {why}; "
-                      "a git setting could hide a staged change from it", file=sys.stderr)
-                failed = True
+                errors.append((text.count("\n", 0, offset + start) + 1, why + TAIL))
+    return errors, count
+
+
+# The forms this check must fail (True) or pass (False), so an edit to it
+# cannot reopen one unseen. F stands for the three flags.
+F = " ".join(NEEDED)
+FORMS = [
+    (False, f"```bash\ngit diff --cached --quiet {F}\n```\n"),
+    (False, f"```bash\ngit diff --staged {F} --name-status -- 'a'\n```\n"),
+    (False, f"Run `git diff --cached {F}` first.\n"),
+    (False, "```bash\ngit rm --cached -- 'a'\ngit diff 'refs/heads/x'\n```\n"),
+    (False, "The `git diff` above; then `git rm --cached x`.\n"),
+    (True, "```bash\ngit diff --cached\n```\n"),
+    (True, "```bash\ngit diff --staged --no-relative --no-ext-diff\n```\n"),
+    (True, "Run `git diff` with `--cached`.\n"),
+    (True, f"- run `git diff --cached`\n- pass {F}\n"),
+    (True, f"```bash\ngit diff --cached {F} --relative\n```\n"),
+    (True, f"```bash\ngit diff --cached {F} --ignore-submodules\n```\n"),
+    (True, f"```bash\ngit diff --cached {F} -G'a|b' --ext-diff\n```\n"),
+    (True, f"```bash\ngit diff --cached {F} HEAD --ext\"\"-diff\n```\n"),
+    (True, f"```bash\ngit diff --cached -G '{F}'\n```\n"),
+    (True, "```bash\ngit diff --cached --no-ext-diff --ignore-submodules=none -S --no-relative\n```\n"),
+    (True, "```bash\ngit diff --cached --no-relative --src-prefix --no-ext-diff --ignore-submodules=none\n```\n"),
+    (True, "```bash\ngit diff --cached --no-ext-diff --ignore-submodules=none --output=--no-relative\n```\n"),
+    (True, f"```bash\ngit diff -G'a|b' --cached {F}\n```\n"),
+    (True, f"```bash\ngit diff 2>&1 --cached {F}\n```\n"),
+    (True, f"```bash\ngit -C \"$(git rev-parse --show-toplevel)\" diff --cached {F}\n```\n"),
+    (True, "```bash\ngit 'diff' --cached\n```\n"),
+    (True, "```bash\ngit di''ff --cached\n```\n"),
+    (True, "```bash\ngit diff --cach\"ed\"\n```\n"),
+    (True, "```bash\ngit diff --no-relative --ca\\ched\n```\n"),
+    (True, f"```bash\ngit diff --cached {F} --rel\\\native\n```\n"),
+    (True, "```bash\ngit diff --cac\\\nhed\n```\n"),
+    (True, f"    git diff --cached {F} HEAD --ext-\\\n    diff\n"),
+    (True, "    git dif\\\n    f --cached\n"),
+    (True, f"```bash\ngit diff \\\n  --cached {F}\n```\n"),
+]
+failed = False
+for number, (fails, form) in enumerate(FORMS, 1):
+    if bool(check(form)[0]) != fails:
+        print(f"error: the staged-diff check {'passes' if fails else 'fails'} form {number} of its own "
+              f"fixed set, which it must {'fail' if fails else 'pass'}: {form!r}", file=sys.stderr)
+        failed = True
+
+checked = 0
+for path in sorted(glob.glob("skills/*/SKILL.md")):
+    errors, count = check(open(path, encoding="utf-8").read().replace("\r\n", "\n"))
+    checked += count
+    for line, why in errors:
+        print(f"error: {path}:{line}: staged diff {why}", file=sys.stderr)
+        failed = True
 if not failed:
     print(f"every staged diff turns off the git settings that could hide a change, in {checked} commands")
 sys.exit(1 if failed else 0)
