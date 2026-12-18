@@ -424,10 +424,11 @@ import sys
 # single backticks so far), up to a blank line. It splits each unit into words
 # at every character but a letter, digit, _ . / - quote or backslash, so shell
 # operators such as $( ; && | > end a word, then takes the quotes and
-# backslashes out of each word, and finds every word git (or a path ending in /git) followed, before the next
-# such word, by a word status. Whatever stands between them, global options or
-# not, each such pair is a git status, and it passes only as an accepted
-# command: a unit of one line that holds git status followed directly by long
+# backslashes out of each word, along with trailing dots and a trailing 's,
+# and finds every word git (or a path ending in /git or /git.exe) followed,
+# before the next such word, by a word status. Whatever stands between them,
+# global options or not, each such pair is a git status, and it passes only
+# as an accepted command: a unit of one line that holds git status followed directly by long
 # options separated by blanks, each on the ALLOWED list below, with exactly one
 # --untracked-files=<mode> and exactly one --ignore-submodules=<mode> among
 # them. None on that list takes a separate value, so none can swallow the
@@ -448,6 +449,17 @@ QUOTING = re.compile(r"[\"'\\]")
 CONTINUED = re.compile(r"\\\n[ \t>]*")
 FENCE = re.compile(r"`{3,}")
 TAIL = "; a git setting could hide a change from it"
+
+
+def is_git(word):
+    """Whether word, its quotes, backslashes and trailing dots taken out, is git or a path to it."""
+    return re.fullmatch(r"(?:.*/)?git(?:\.exe)?", QUOTING.sub("", word).rstrip(".")) is not None
+
+
+def is_status(word):
+    """Whether word, its quotes, backslashes, trailing dots and a trailing 's taken out, is status."""
+    return re.fullmatch(r"status(?:'s)?", re.sub(r"[\"\\]", "", word).rstrip(".")) is not None or \
+        QUOTING.sub("", word).rstrip(".") == "status"
 
 
 def units(text):
@@ -475,15 +487,15 @@ def check(text):
             errors.append((text.count("\n", 0, word.start()) + 1, "in a word that reads " + bare
                            + " only once its quotes, backslashes or line end are taken out" + TAIL))
     for number, group in units(text):
-        words = [QUOTING.sub("", word) for word in re.split(r"[^A-Za-z0-9_./'\"\\-]+", "\n".join(group))]
+        words = [word for word in re.split(r"[^A-Za-z0-9_./'\"\\-]+", "\n".join(group)) if word]
         pairs = 0
         for i, word in enumerate(words):
-            if word != "git" and not word.endswith("/git"):
+            if not is_git(word):
                 continue
             for later in words[i + 1:]:
-                if later == "git" or later.endswith("/git"):
+                if is_git(later):
                     break
-                if later == "status":
+                if is_status(later):
                     pairs += 1
                     break
         if not pairs:
@@ -565,6 +577,12 @@ FORMS = [
     (True, "```bash\n{ git status; }\n```\n"),
     (True, "```bash\n!git status\n```\n"),
     (True, "Run git status, then commit.\n"),
+    (True, "Run git status.\n"),
+    (True, "Then run git status. If it lists anything, stop.\n"),
+    (True, "Read git status's output.\n"),
+    (True, "```bash\ngit status.\n```\n"),
+    (True, "```bash\ngit.exe status\n```\n"),
+    (True, "```bash\nC:/Git/bin/git.exe status --porcelain\n```\n"),
     (True, f"```bash\ngit status --porcelain {P}\r-- sub\n```\n"),
     (True, "- `git status --short --branch` lists a changed file.\n"),
     (True, "Confirm `git status` shows only guard changes.\n"),
