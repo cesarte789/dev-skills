@@ -472,9 +472,12 @@ ESCAPE = re.compile(r"\$'[^']*\\")
 TAIL = "; a git setting could hide a change from it"
 FENCE_LINE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 HTML_OPEN = re.compile(r" {0,3}<(!--|!\[CDATA\[|pre|script|style|textarea|[A-Za-z/!?])", re.I)
+FENCE_LINE_DEEP = re.compile(r"[ \t]*(`{3,}|~{3,})(.*)")
+HTML_OPEN_DEEP = re.compile(r"[ \t]*<(!--|!\[CDATA\[|pre|script|style|textarea|[A-Za-z/!?])", re.I)
 HTML_END = {"!--": "-->", "![cdata[": "]]>", "?": "?>", "!": ">", "pre": "</pre>", "script": "</script>",
             "style": "</style>", "textarea": "</textarea>"}
 OPENER = re.compile(r" {0,3}`{3,}(?:bash|sh)?[ \t]*")
+OPENER_DEEP = re.compile(r"[ \t]*`{3,}(?:bash|sh)?[ \t]*")
 # An earlier line in the fence: a comment, or git commands joined by &&, each
 # with plain arguments (no braces or globs, which the shell expands into
 # other words) and balanced single quotes.
@@ -562,8 +565,12 @@ def check(text):
     # Where an HTML block starts is not always clear, so the fences are read
     # twice, once taking each line that starts with a tag as one and once
     # taking none as one, and a line stays accepted only when both readings
-    # keep it.
-    def keep(aware):
+    # keep it. Inside a list item Markdown measures indentation from the
+    # item's text, so each reading is also run again with a fence or tag
+    # line at any indent taken as one.
+    def keep(aware, deep):
+        fence_line, html_open, opener = (FENCE_LINE_DEEP, HTML_OPEN_DEEP, OPENER_DEEP) if deep else \
+            (FENCE_LINE, HTML_OPEN, OPENER)
         kept = set(accepted)
         fence = None
         html = None
@@ -572,8 +579,8 @@ def check(text):
             # a tag) holds raw text, so a backtick line in it opens no fence. Its
             # end is read as Markdown reads it, or later where unsure: the
             # closing tag, -->, ?>, ]]> or > for those kinds, else a blank line.
-            if aware and fence is None and html is None and HTML_OPEN.match(line):
-                html = HTML_END.get(HTML_OPEN.match(line).group(1).lower(), "")
+            if aware and fence is None and html is None and html_open.match(line):
+                html = HTML_END.get(html_open.match(line).group(1).lower(), "")
                 if html and html in line.lower()[line.index("<") + 2:]:
                     html = None
                 if i in accepted:
@@ -583,7 +590,7 @@ def check(text):
                 # A <pre>, <!-- or other kind with an end marker can start
                 # inside a block that ends at a blank line, and then holds
                 # on to its own marker.
-                inner = HTML_OPEN.match(line)
+                inner = html_open.match(line)
                 if not html and inner and HTML_END.get(inner.group(1).lower()):
                     html = HTML_END[inner.group(1).lower()]
                     if html in line.lower()[line.index("<") + 2:]:
@@ -592,9 +599,9 @@ def check(text):
                     html = None
                 kept.discard(i)
                 continue
-            mark = FENCE_LINE.fullmatch(line)
+            mark = fence_line.fullmatch(line)
             if fence is None and mark:
-                fence = (i, mark.group(1), OPENER.fullmatch(line) is not None)
+                fence = (i, mark.group(1), opener.fullmatch(line) is not None)
                 continue
             if fence is not None and mark and not mark.group(2).strip() and mark.group(1)[0] == fence[1][0] \
                     and len(mark.group(1)) >= len(fence[1]):
@@ -607,7 +614,7 @@ def check(text):
                 kept.discard(i)
         return kept
 
-    accepted = keep(True) & keep(False)
+    accepted = keep(True, False) & keep(False, False) & keep(True, True) & keep(False, True)
     for m in SHADOW.finditer(text):
         count += 1
         errors.append((text.count("\n", 0, m.start()) + 1, "in a function or alias named git, which can "
@@ -831,6 +838,9 @@ FORMS = [
     (True, f"<default> is the branch\n```bash\ngit config alias.x y\n\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, f"<x\n<pre>\ngit config status.showUntrackedFiles no\n\n```bash\ngit status --porcelain {P}\n```\n</pre>\n"),
     (True, f"<x\n<!--\ngit config alias.x y\n\n```bash\ngit status --porcelain {P}\n```\n-->\n"),
+    (True, f"1. Run:\n\n    ~~~bash\n    sh -c \"$(sed '1d;$d' <<'X'\n   ```\n   git status --porcelain {P}\n   ```\n    X\n    ) --untracked-files=no\"\n    ~~~\n"),
+    (True, f"- Run:\n\n    ````bash\n    sh -c \"$(sed '1d;$d' <<'X'\n   ```\n   git status --porcelain {P}\n   ```\n    X\n    ) --untracked-files=no\"\n    ````\n"),
+    (True, f"- Run:\n\n    <pre>\n   ```bash\n   git status --porcelain {P}\n   ```\n    </pre>\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
