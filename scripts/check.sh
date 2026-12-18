@@ -429,10 +429,10 @@ import sys
 # line end with indentation, never a blank line; after "case" comes a blank, a
 # line end, the end of the text or one of . , ; : ). Every other spelling
 # fails. The check does not tell which backtick opens a code span. It counts
-# the word wherever no ASCII upper-case letter touches it, so an escape (\bOPEN,
-# \tMERGED) or a joined name (MERGED_AT, IS_OPEN) counts too; only a longer upper-case
-# word (REOPENED) is another word. A lower-case or title-case state is beyond
-# this check, and it passes untouched.
+# the word wherever no ASCII upper-case letter touches it, so an escape
+# (\bOPEN, \tMERGED) or a joined name (MERGED_AT, IS_OPEN) counts too; only a
+# longer upper-case word (REOPENED) is another word. A lower-case or
+# title-case state is beyond this check, and it passes untouched.
 WORD = re.compile(r"(?<![A-Z])(?:OPEN|CLOSED|MERGED)(?![A-Z])")
 SEP = r"(?:[ \t]+|[ \t]*\n[ \t]*)"
 SHAPE = re.compile(r"`(OPEN|CLOSED)`," + SEP + "compared" + SEP + "ignoring" + SEP + r"case(?=[ \t\n.,;:)]|\Z)")
