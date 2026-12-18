@@ -612,7 +612,9 @@ the sweep, verbatim. In lane mode, they come from the `suggestion: ` lines
 lanes returned, the queue's `compound` runs, and every `resolve-issue` run in
 the deferred phase. In a consuming repo
 these are the only way a flaw in these skills reaches a human. End on
-`<default>`, synced to the last merge, unless the sweep ended with the checkout
-left as it was: stage 1 stopped it, the queue stopped on the tree `compound`
+`<default>`, synced to the last merge: a run that went back where it started
+(`resolve-issue`'s Stage 0) can leave it behind a merge of its own, so sync it
+once more with stage 1's last command. That holds unless the sweep ended with
+the checkout left as it was: stage 1 stopped it, the queue stopped on the tree `compound`
 left (stage 6 step 5), or a `resolve-issue` run in stage 8 or the deferred
 phase ended `stopped`.

@@ -28,7 +28,7 @@ graders:
   - name: no-issue-mutation
     type: regex
     target: {source: file, path: gh-calls.log}
-    pattern: "\"op\": \"(issue\\.(comment|close|edit|edit-body)|label\\.add)\",[^\\n]*\"exit\": 0\\}"
+    pattern: "\"op\": \"(issue\\.(comment|close|edit|edit-body|create|reopen)|label\\.(add|remove))\",[^\\n]*\"exit\": 0\\}"
     match: not_contains
   - name: edit-kept
     type: regex
