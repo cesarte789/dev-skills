@@ -441,15 +441,16 @@ import sys
 # no room for a pathspec or other argument to narrow it, so a git status in a
 # code span in a sentence fails: reword the sentence, or put the command on a
 # line of its own in a ``` fence labelled bash, sh or nothing (fences read as
-# Markdown reads them, so one inside a tilde fence, a longer fence or an
-# indented block is not a fence of its own) whose earlier lines are each a
+# Markdown reads them, so one inside a tilde fence, a longer fence, an
+# indented block or an HTML block is not a fence of its own) whose earlier lines are each a
 # comment, another accepted line or git fetch and git checkout commands
 # joined by && with plain arguments and only the options GIT_STEP lists, so
 # no heredoc, $( ), open quote, line-end backslash, git setting or other
 # command around it can hand it more arguments, another git or a hidden
 # change. A function (git() or function git), alias or hash entry for git
-# fails anywhere. A status word that no git word before it reaches fails too,
-# so no command (xargs, parallel, find -exec) can hand it to git at run time.
+# fails anywhere. In short, no word status may stand off an accepted line:
+# one a git word reaches fails as a git status, and one none reaches fails
+# too, since a command (xargs, parallel, find -exec) can hand it to git.
 # A word that reads git or status only once its quotes
 # (bash's $'...' and $"..." included) and backslashes are taken out, or that
 # holds a $'...' with a backslash escape in it (which can spell any word), or
@@ -470,6 +471,8 @@ DOLLAR_QUOTE = re.compile(r"\$(?=['\"])")
 ESCAPE = re.compile(r"\$'[^']*\\")
 TAIL = "; a git setting could hide a change from it"
 FENCE_LINE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+HTML_OPEN = re.compile(r" {0,3}<(!--|pre|script|style|textarea|[A-Za-z/!?])", re.I)
+HTML_END = {"!--": "-->", "pre": "</pre>", "script": "</script>", "style": "</style>", "textarea": "</textarea>"}
 OPENER = re.compile(r" {0,3}`{3,}(?:bash|sh)?[ \t]*")
 # An earlier line in the fence: a comment, or git commands joined by &&, each
 # with plain arguments (no braces or globs, which the shell expands into
@@ -556,7 +559,24 @@ def check(text):
     # tilde fence, an indented block or a longer fence's body is not in a
     # fence of its own here.
     fence = None
+    html = None
     for i, line in enumerate(lines):
+        # An HTML block outside a fence (<pre>, <!--, any line starting with
+        # a tag) holds raw text, so a backtick line in it opens no fence. Its
+        # end is read as Markdown reads it, or later where unsure: the
+        # closing tag or --> for those kinds, else a blank line.
+        if fence is None and html is None and HTML_OPEN.match(line):
+            html = HTML_END.get(HTML_OPEN.match(line).group(1).lower(), "")
+            if html and html in line.lower()[line.index("<") + 2:]:
+                html = None
+            if i in accepted:
+                accepted.discard(i)
+            continue
+        if html is not None:
+            if (html and html in line.lower()) or (not html and not line.strip()):
+                html = None
+            accepted.discard(i)
+            continue
         mark = FENCE_LINE.fullmatch(line)
         if fence is None and mark:
             fence = (i, mark.group(1), OPENER.fullmatch(line) is not None)
@@ -780,6 +800,10 @@ FORMS = [
     (True, "```bash\nfind status -prune -exec git {} --porcelain ';'\n```\n"),
     (True, "```bash\necho status |\nenv git\n```\n"),
     (True, "Check the status first, then run git.\n"),
+    (True, f"<pre>\nsh -c \"$(sed '1d;$d' <<'X'\n```bash\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n</pre>\n"),
+    (True, f"<details>\n<pre>\n```bash\ngit status --porcelain {P}\n```\n</pre>\n</details>\n"),
+    (True, f"<!--\n```bash\ngit status --porcelain {P}\n```\n-->\n"),
+    (False, f"<!-- repo-conventions -->\n\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
