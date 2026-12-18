@@ -444,12 +444,11 @@ import sys
 # Markdown reads them, so one inside a tilde fence, a longer fence or an
 # indented block is not a fence of its own) whose earlier lines are each a
 # comment, another accepted line or git fetch and git checkout commands
-# joined by && with plain arguments, so no heredoc, $( ), open quote,
-# line-end backslash, git setting or other command around it can hand it more
-# arguments, another git or a hidden change. A function (git() or function
-# git), alias or hash entry for git fails anywhere. A word that reads git or
-# status only once its
-# quotes (bash's $'...' and $"..." included) and backslashes are taken out,
+# joined by && with plain arguments and only the options GIT_STEP lists, so
+# no heredoc, $( ), open quote, line-end backslash, git setting or other
+# command around it can hand it more arguments, another git or a hidden
+# change. A function (git() or function git), alias or hash entry for git
+# fails anywhere. A word that reads git or status only once its quotes (bash's $'...' and $"..." included) and backslashes are taken out,
 # or that holds a $'...' with a backslash escape in it (which can spell any
 # word), or once it is joined across a backslash
 # at a line end, fails too, and so does dashed git-status in any of those
@@ -476,7 +475,10 @@ COMMENT = re.compile(r"[ \t]*#.*")
 EARLIER = re.compile(r"[A-Za-z0-9_ \t./'=:<>^{}@,&-]*")
 # Only git fetch and git checkout: a git config, update-index or other
 # command there could make the read report a changed tree as clean.
-GIT_STEP = re.compile(r"[ \t]*git[ \t]+(?:fetch|checkout)(?:[ \t]+(?:[^'<&\s]|<(?![<(])|'[^']*')+)*[ \t]*")
+# Their options come from a fixed list, since others (fetch --upload-pack)
+# run a command; any other argument may not start with a dash, quoted or not.
+GIT_STEP = re.compile(r"[ \t]*git[ \t]+(?:fetch|checkout)(?:[ \t]+(?:--quiet|--prune|--detach|-b|"
+                      r"(?!'*-)(?:[^'<&\s]|<(?![<(])|'[^']*')+))*[ \t]*")
 SHADOW = re.compile(r"(?i)\bfunction[ \t]+[\"'\\]*(?:[^\s/]*/)*git\b|\bgit[ \t]*\([ \t]*\)|"
                     r"\balias\b[^\n]*?(?<![A-Za-z0-9_.-])[\"'\\]*git[\"'\\]*=|\bhash\b[^\n]*\bgit\b")
 
@@ -749,6 +751,11 @@ FORMS = [
     (True, f"```bash\ngit config core.worktree /tmp/elsewhere\ngit status --porcelain {P}\n```\n"),
     (True, f"```bash\ngit fetch && git config --global core.excludesFile /tmp/all\ngit status --porcelain {P}\n```\n"),
     (True, f"```bash\ngit -c core.fsmonitor=true checkout x\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch --upload-pack='git update-index --skip-worktree f & git-upload-pack' .\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch -u '--upload-pack=x' .\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch origin ''--upload-pack=x\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit checkout --orphan x\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit checkout x -- '-p'\ngit status --porcelain {P}\n```\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
