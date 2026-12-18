@@ -411,7 +411,9 @@ PY
 # gh's --json prints an issue or pull request state in upper case, and the REST
 # call a skill falls back to prints it in lower case. So a skill that compares
 # a state must ignore case, and every OPEN, CLOSED or MERGED in a skill is
-# written in the one shape that says so.
+# written in the one shape that says so. The check claims the upper-case words
+# only: open, closed and merged are also ordinary words (an open PR, the merged
+# outcome), and no written shape tells one of those from a comparison.
 python3 - <<'PY'
 import glob
 import re
@@ -420,7 +422,8 @@ import sys
 # No Markdown parsing: the upper-case word, wherever it stands (prose, a code
 # span, a fence, a --jq filter), passes only as a code span followed by
 # ", compared ignoring case", with blanks or line ends between the words.
-# Every other spelling fails.
+# Every other spelling fails. A lower-case or title-case state is beyond this
+# check, and it passes untouched.
 WORD = re.compile(r"(?<![A-Za-z0-9_])(?:OPEN|CLOSED|MERGED)(?![A-Za-z0-9_])")
 SHAPE = re.compile(r"`(OPEN|CLOSED|MERGED)`,\s+compared\s+ignoring\s+case(?![A-Za-z0-9_])")
 
@@ -448,6 +451,7 @@ FORMS = [
     (True, "`OPEN` or `CLOSED`, compared ignoring case\n"),
     (True, "```bash\ngh pr view 1 --json state --jq '.state == \"MERGED\"'\n```\n"),
     (True, "`OPEN `, compared ignoring case\n"),
+    (False, "skip unless the state is `open`.\n"),
 ]
 failed = False
 for number, (fails, form) in enumerate(FORMS, 1):
@@ -465,7 +469,7 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
               "write it as the word in a code span followed by \", compared ignoring case\"", file=sys.stderr)
         failed = True
 if not failed:
-    print(f"every issue or pull request state is compared ignoring case, at {checked} state words")
+    print(f"every upper-case issue or pull request state is compared ignoring case, at {checked} state words")
 sys.exit(1 if failed else 0)
 PY
 
