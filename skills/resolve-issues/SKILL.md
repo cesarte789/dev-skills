@@ -260,7 +260,8 @@ once.
 Whenever a slot is free, give it to the oldest pending issue that can start,
 whatever its lane. An issue can start when it is first in its lane, or when the
 issue before it in its lane has reached an outcome: merged by the queue,
-`rejected`, `split`, `needs-answer`, or skipped at its start (stage 8 step 1). Each issue keeps
+`rejected`, `split`, `needs-answer`, or a skip (stage 8 step 1, or stage 6
+step 1 for an issue closed while its PR was queued). Each issue keeps
 its slot until then; Counting says which outcomes free it.
 
 **Starting an issue.**
@@ -386,8 +387,10 @@ change must touch comments only: read
 `git diff $(git merge-base <lane sha> 'refs/remotes/origin/<default>') <lane sha>`. Anything
 else is `stopped`.
 
-1. **Still open?** Read the issue's state as stage 8 step 1 does. If it is
-   closed, close the PR. The issue counts as a skip (see Counting).
+1. **Still open?** Run stage 8 step 1's command and read its first line, the
+   state. If it is closed, close the PR. The issue counts as a skip (see
+   Counting). If the command fails or prints no state, the issue is
+   `stopped`, and the PR stays open.
 2. **Rebase** the lane's commit onto the current `<default>`, on the PR's
    local branch. Lane worktrees share branches with the main checkout, and a
    stale local branch would make the later `polish-pr` checkout fail:
@@ -529,7 +532,8 @@ candidate:
    ```
 
    The first line is the state, and each further line a label. Skip the issue
-   and move on when the state is not `OPEN`, when a label is
+   and move on when the state is not `OPEN`, compared ignoring case (a REST
+   stand-in prints `open`), when a label is
    `removal-proposal` (stage 2 says why), or when the command fails or prints
    no state, naming the failure: an issue whose labels cannot be read is never
    started.
@@ -587,6 +591,7 @@ Summarize the whole sweep:
 - Per candidate: its number, title and outcome, with URLs. The outcome is
   `resolve-issue`'s outcome name with the PR or verdict, or skipped and why.
   Name every issue the queue deferred, and every one never attempted.
+- Every issue stage 2 left out of the candidates, with the reason it gives.
 - **Waiting on an answer**, as a category of its own: the issues that ended
   `needs-answer` in this sweep, each with the URL stage 5 says to report, and
   the issues skipped at stage 2 for the `needs-answer` label, marked still
