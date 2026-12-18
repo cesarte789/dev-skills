@@ -139,7 +139,9 @@ git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
 
 - `git status` lists anything, untracked files included, or fails: **stop**
   with outcome `stopped`, naming the paths or the error. Move nothing: the
-  files may be a person's.
+  files may be a person's, and an untracked file Stage 1 would read is not on
+  the tip either. A repo that leaves test caches unignored stops here after an
+  earlier run's tests; ignore them, or remove them by hand.
 - `git symbolic-ref` prints `refs/heads/<name>`: the run started on the branch
   `<name>`. It exits 1 and prints nothing: the run started detached, at the
   SHA the first `git rev-parse` prints. Any other exit or output **stops** the
@@ -182,9 +184,9 @@ reset, pull, stash or clean. First run
 `git status --porcelain --untracked-files=no`: if it lists a changed tracked
 file or fails, check nothing out, since a checkout would carry those changes
 onto the branch the run started on; the outcome is then `stopped`, naming the
-paths or the error, the SHA the checkout is detached at, and where the run
-started. Untracked files, such as a test run's caches, stay where they are
-either way. Otherwise:
+paths or the error, where the checkout is (the branch it is on, or the SHA it
+is detached at), and where the run started. Untracked files stay where they
+are either way. Otherwise:
 
 ```bash
 git checkout '<name>'                  # it started on the branch <name>
@@ -192,7 +194,7 @@ git checkout --detach '<start SHA>'    # it started detached
 ```
 
 If that fails, the outcome is `stopped`, naming the branch or SHA the run
-started on and the SHA the checkout is detached at. A run that reaches Stage 2
+started on and where the checkout is. A run that reaches Stage 2
 ends where its later stages say.
 
 Then check whether the default branch requires a status check, through classic
@@ -678,12 +680,14 @@ keeps a push that lands after `git diff` from merging unread. Use `Follows #<N>`
 the issue is closed already. A comment-only diff needs no test and skips
 `polish-pr`; one that touches anything but comments stops the run.
 
-When the return (Stage 0) applies, run `git checkout --detach` right before
-the merge, and name the PR in it (`gh pr merge <PR> …`, the number from the URL
-`gh pr create` printed): run on the PR's branch, `gh pr merge --delete-branch`
-switches to `<default>` and pulls it, and with HEAD detached it cannot find the
-PR by itself. The return then replaces the block's last line: the checkout goes
-back where the run started, and local `<default>` is not pulled.
+When the return (Stage 0) applies, merge without `--delete-branch` (run on the
+PR's branch, that flag switches to `<default>` and pulls it):
+`gh pr merge --squash --match-head-commit <sha from rev-parse>`. The return
+then replaces the block's last line: the checkout goes back where the run
+started, and local `<default>` is not pulled. Once it is back, delete the
+branch: `git branch -D 'docs/<short-slug>'`, then
+`git push origin --delete 'docs/<short-slug>'`. A failed delete changes no
+outcome; the report names the branch left behind.
 
 In stop-before-merge mode, run the block through `gh pr create`, the
 comments-only check included, then skip the CI wait, the merge and the
