@@ -724,7 +724,7 @@ then replaces the block's last line: the checkout goes back where the run
 started, and local `<default>` is not pulled. Only after that merge succeeded,
 and once the checkout is back, delete the branch:
 `git branch -D 'docs/<short-slug>'`, then
-`git push origin --delete 'docs/<short-slug>'`. When the PR stays open, delete
+`git push origin --delete 'refs/heads/docs/<short-slug>'`. When the PR stays open, delete
 nothing: its branch is the PR. A failed delete changes no outcome. The report
 names a remote branch as left behind only while
 `git ls-remote --exit-code --heads origin 'refs/heads/docs/<short-slug>'` still

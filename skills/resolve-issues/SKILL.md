@@ -90,9 +90,8 @@ git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 're
 ```
 
 With no local `<default>` (`git show-ref` exits 1 and prints no count), nothing
-is unpushed: continue. A count above 0 **stops the sweep**: every issue would be
-vetted against commits that never landed, and the sync below would fail after
-the first merge. A fetch or a count that fails stops it too. This stop ends as
+is unpushed: continue. A count above 0 **stops the sweep**: the sync below
+would fail after the first merge. A fetch or a count that fails stops it too. This stop ends as
 the dirty-tree stop above does, and its report holds the count, or the failure,
 in place of the paths.
 
