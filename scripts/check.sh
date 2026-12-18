@@ -443,10 +443,12 @@ import sys
 # line of its own in a ``` fence labelled bash, sh or nothing (fences read as
 # Markdown reads them, so one inside a tilde fence, a longer fence or an
 # indented block is not a fence of its own) whose earlier lines are each a
-# comment, another accepted line or git commands joined by && with plain
-# arguments, so no heredoc, $( ), open quote, line-end backslash or other
-# command around it can hand it more arguments or another git. A function
-# (git() or function git), alias or hash entry for git fails anywhere. A word that reads git or status only once its
+# comment, another accepted line or git fetch and git checkout commands
+# joined by && with plain arguments, so no heredoc, $( ), open quote,
+# line-end backslash, git setting or other command around it can hand it more
+# arguments, another git or a hidden change. A function (git() or function
+# git), alias or hash entry for git fails anywhere. A word that reads git or
+# status only once its
 # quotes (bash's $'...' and $"..." included) and backslashes are taken out,
 # or that holds a $'...' with a backslash escape in it (which can spell any
 # word), or once it is joined across a backslash
@@ -472,7 +474,9 @@ OPENER = re.compile(r" {0,3}`{3,}(?:bash|sh)?[ \t]*")
 # with plain arguments and balanced single quotes.
 COMMENT = re.compile(r"[ \t]*#.*")
 EARLIER = re.compile(r"[A-Za-z0-9_ \t./'=:<>^{}@,&-]*")
-GIT_STEP = re.compile(r"[ \t]*git[ \t]+(?:[^'<&]|<(?![<(])|'[^']*')*")
+# Only git fetch and git checkout: a git config, update-index or other
+# command there could make the read report a changed tree as clean.
+GIT_STEP = re.compile(r"[ \t]*git[ \t]+(?:fetch|checkout)(?:[ \t]+(?:[^'<&\s]|<(?![<(])|'[^']*')+)*[ \t]*")
 SHADOW = re.compile(r"(?i)\bfunction[ \t]+[\"'\\]*(?:[^\s/]*/)*git\b|\bgit[ \t]*\([ \t]*\)|"
                     r"\balias\b[^\n]*?(?<![A-Za-z0-9_.-])[\"'\\]*git[\"'\\]*=|\bhash\b[^\n]*\bgit\b")
 
@@ -740,6 +744,11 @@ FORMS = [
     (False, "Git (the CLI) is required; see git(1).\n"),
     (True, "```bash\ngit () { :; }\n```\n"),
     (True, f"```bash\ngit checkout x <<'X'\ngit status --porcelain {P}\nX\n```\n"),
+    (True, f"```bash\ngit update-index --skip-worktree README.md\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit config core.fsmonitor 'true'\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit config core.worktree /tmp/elsewhere\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch && git config --global core.excludesFile /tmp/all\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit -c core.fsmonitor=true checkout x\ngit status --porcelain {P}\n```\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
