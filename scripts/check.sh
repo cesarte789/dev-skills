@@ -448,7 +448,9 @@ import sys
 # no heredoc, $( ), open quote, line-end backslash, git setting or other
 # command around it can hand it more arguments, another git or a hidden
 # change. A function (git() or function git), alias or hash entry for git
-# fails anywhere. A word that reads git or status only once its quotes
+# fails anywhere. A status word that no git word before it reaches fails too,
+# so no command (xargs, parallel, find -exec) can hand it to git at run time.
+# A word that reads git or status only once its quotes
 # (bash's $'...' and $"..." included) and backslashes are taken out, or that
 # holds a $'...' with a backslash escape in it (which can spell any word), or
 # once it is joined across a backslash at a line end, fails too, and so does dashed git-status in any of those
@@ -587,6 +589,23 @@ def check(text):
             if is_status(later):
                 pairs.setdefault(i, []).append(j)
                 break
+    # A status word that no git word before it reaches can still reach git at
+    # run time (echo status | xargs git, | parallel git, find status -exec
+    # git {}), so every status word off an accepted line must end a pair.
+    reach = False
+    for i, word in words:
+        if i in accepted:
+            continue
+        if is_dashed(word):
+            reach = False
+        elif is_git(word):
+            reach = True
+        elif is_status(word):
+            if not reach:
+                count += 1
+                errors.append((i + 1, "in a status word no git word before it reaches, which a command "
+                               "can still hand to git" + TAIL))
+            reach = False
     for i in accepted:
         pairs.setdefault(i, []).append(i)
     for i, ends in sorted(pairs.items()):
@@ -618,7 +637,7 @@ FORMS = [
     (True, f"    git status --short --branch {P}\n"),
     (False, f"- **tree state**: clean when this lists nothing:\n\n  ```bash\n  git status --short {P}\n  ```\n"),
     (False, "Check that the tree is clean, then commit.\n"),
-    (False, "The status read above lists nothing.\n"),
+    (True, "The status read above lists nothing.\n"),
     (False, "```bash\ngit log --format='%s' -- status.md\n```\n"),
     (False, "Read `.status` from the reply.\n"),
     (False, "The git checkout is ready.\n\nRun `git fetch`, then read the CI checks' state.\n"),
@@ -756,6 +775,11 @@ FORMS = [
     (True, f"```bash\ngit checkout x -- '-p'\ngit status --porcelain {P}\n```\n"),
     (True, f"```bash\ngit fetch {{--upload-pack=touch,origin}}\ngit status --porcelain {P}\n```\n"),
     (True, f"```bash\ngit fetch origin {{a,--upload-pack=touch}}\ngit status --porcelain {P}\n```\n"),
+    (True, "```bash\nprintf '%s\\n' status | parallel git\n```\n"),
+    (True, "```bash\necho status | parallel -X git\n```\n"),
+    (True, "```bash\nfind status -prune -exec git {} --porcelain ';'\n```\n"),
+    (True, "```bash\necho status |\nenv git\n```\n"),
+    (True, "Check the status first, then run git.\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
