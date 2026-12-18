@@ -408,30 +408,34 @@ if not failed:
 sys.exit(1 if failed else 0)
 PY
 
-# gh's --json prints an issue or pull request state in upper case, and the REST
-# call a skill falls back to prints it in lower case. So a skill that compares
-# a state must ignore case, and every OPEN, CLOSED or MERGED in a skill is
-# written in the one shape that says so. The check claims the upper-case words
-# only: open, closed and merged are also ordinary words (an open PR, the merged
-# outcome), and no written shape tells one of those from a comparison.
+# gh's --json prints an issue state, OPEN or CLOSED, in upper case, and the
+# REST call a skill falls back to prints the same state in lower case. So a
+# skill that compares one must ignore case, and every OPEN or CLOSED in a skill
+# is written in the one shape that says so. A pull request has no such pair:
+# gh prints MERGED where REST prints closed and sets a separate merged field,
+# so MERGED fails in every shape, and a CLOSED read from a pull request is
+# beyond this check, which cannot tell what a state was read from. The check
+# claims the upper-case words only: open, closed and merged are also ordinary
+# words (an open PR, the merged outcome), and no written shape tells one of
+# those from a comparison.
 python3 - <<'PY'
 import glob
 import re
 import sys
 
-# No Markdown parsing: the upper-case word, wherever it stands (prose, a code
+# No Markdown parsing: OPEN or CLOSED, wherever it stands (prose, a code
 # span, a fence, a --jq filter), passes only between two backticks followed
 # by ", compared ignoring case". Between the words stand spaces or tabs, or one
 # line end with indentation, never a blank line; after "case" comes a blank, a
 # line end, the end of the text or one of . , ; : ). Every other spelling
 # fails. The check does not tell which backtick opens a code span. It counts
 # the word wherever no upper-case letter touches it, so an escape (\bOPEN,
-# \tMERGED) or a joined name (MERGED_AT) counts too; only a longer upper-case
+# \tMERGED) or a joined name (MERGED_AT, IS_OPEN) counts too; only a longer upper-case
 # word (REOPENED) is another word. A lower-case or title-case state is beyond
 # this check, and it passes untouched.
 WORD = re.compile(r"(?<![A-Z])(?:OPEN|CLOSED|MERGED)(?![A-Z])")
 SEP = r"(?:[ \t]+|[ \t]*\n[ \t]*)"
-SHAPE = re.compile(r"`(OPEN|CLOSED|MERGED)`," + SEP + "compared" + SEP + "ignoring" + SEP + r"case(?=[ \t\n.,;:)]|\Z)")
+SHAPE = re.compile(r"`(OPEN|CLOSED)`," + SEP + "compared" + SEP + "ignoring" + SEP + r"case(?=[ \t\n.,;:)]|\Z)")
 
 
 def check(text):
@@ -446,7 +450,14 @@ FORMS = [
     (False, "No state here.\n"),
     (False, "the state is not `OPEN`, compared ignoring case (a REST stand-in prints `open`)\n"),
     (False, "prints `CLOSED`, compared\nignoring case).\n"),
-    (False, "- `MERGED`,\n  compared ignoring case\n"),
+    (False, "- `CLOSED`,\n  compared ignoring case\n"),
+    (True, "`MERGED`, compared ignoring case\n"),
+    (True, "read `IS_MERGED` and `PR2OPEN`.\n"),
+    (True, "read `IS_OPEN`.\n"),
+    (True, "read `PR2OPEN`.\n"),
+    (True, "`OPEN` , compared ignoring case\n"),
+    (True, "`OPEN`, Compared ignoring case\n"),
+    (True, "`OPEN`, compared Ignoring case\n"),
     (False, "REOPENED and OPENING are other words.\n"),
     (True, "prints `CLOSED`.\n"),
     (True, "If it is no longer OPEN, skip it.\n"),
@@ -464,7 +475,7 @@ FORMS = [
     (True, "```bash\ngrep -E '\\bMERGED\\b'\n```\n"),
     (True, "printf '%s\\nCLOSED'\n"),
     (False, "`OPEN`,\tcompared\tignoring case\n"),
-    (False, "`OPEN`, compared ignoring case, `CLOSED`, compared ignoring case; `MERGED`, compared ignoring case: done\n"),
+    (False, "`OPEN`, compared ignoring case, `CLOSED`, compared ignoring case; `OPEN`, compared ignoring case: done\n"),
     (False, "is `OPEN`, compared ignoring case"),
     (True, "`OPEN`, compared ignoring case-sensitively\n"),
     (True, "`OPEN`,\n\ncompared ignoring case\n"),
@@ -483,11 +494,12 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
     lines, count = check(open(path, encoding="utf-8").read())
     checked += count
     for line in lines:
-        print(f"error: {path}:{line}: OPEN, CLOSED or MERGED is not written as the word between backticks "
-              "followed by \", compared ignoring case\"", file=sys.stderr)
+        print(f"error: {path}:{line}: OPEN or CLOSED is not written as the word between backticks followed by "
+              "\", compared ignoring case\", or MERGED is used: the REST fallback reports a merge as the state "
+              "closed with a merged field", file=sys.stderr)
         failed = True
 if not failed:
-    print(f"every OPEN, CLOSED or MERGED in the skills says it is compared ignoring case, at {checked} words")
+    print(f"every OPEN or CLOSED in the skills says it is compared ignoring case, and none uses MERGED, at {checked} words")
 sys.exit(1 if failed else 0)
 PY
 
