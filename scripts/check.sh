@@ -440,7 +440,10 @@ import sys
 # option after it, and a second mode cannot undo the first. A whole line leaves
 # no room for a pathspec or other argument to narrow it, so a git status in a
 # code span in a sentence fails: reword the sentence, or put the command on a
-# line of its own in a fence. A word that reads git or status only once its
+# line of its own in a ``` fence (bash, sh or no language) whose earlier lines
+# are each a comment, another accepted line or a plain command, so no heredoc,
+# $( ), open quote or line-end backslash around it can hand it more arguments;
+# a function or alias named git fails anywhere. A word that reads git or status only once its
 # quotes (bash's $'...' and $"..." included) and backslashes are taken out,
 # or that holds a $'...' with a backslash escape in it (which can spell any
 # word), or once it is joined across a backslash
@@ -460,10 +463,15 @@ FENCE = re.compile(r"`{3,}")
 DOLLAR_QUOTE = re.compile(r"\$(?=['\"])")
 ESCAPE = re.compile(r"\$'[^']*\\")
 TAIL = "; a git setting could hide a change from it"
+OPENER = re.compile(r"[ \t]*`{3,}(?:bash|sh)?[ \t]*")
+PLAIN = re.compile(r"[ \t]*(?:#.*|[A-Za-z0-9_ \t./'=:<>^{}@,&-]*)")
+SHADOW = re.compile(r"(?i)\b(?:function[ \t]+|alias[ \t]+(?:-[a-z]+[ \t]+)*)[\"'\\]*(?:[^\s/]*/)*git\b|"
+                    r"\bgit[ \t]*\(")
 
 
 def is_git(word):
-    """Whether word, its quotes, trailing dots and any path before a / or \\ taken out, is git."""
+    """Whether word, its quotes, trailing dots, a trailing 's and any path before a / or \\ taken out, is git."""
+    word = re.sub(r"'s$", "", word.rstrip("."), flags=re.I)
     last = re.split(r"[/\\]", word.rstrip("."))[-1]
     return (re.fullmatch(r"git(?:\.exe|\.cmd|\.bat)?", QUOTING.sub("", last).rstrip(".").lower()) is not None
             or re.fullmatch(r"(?:.*/)?git(?:\.exe)?", QUOTING.sub("", word).rstrip(".").lower()) is not None)
@@ -523,6 +531,24 @@ def check(text):
     # An accepted line neither ends another git word's reach nor answers it, so
     # one placed inside an outer command's quote, $( ) or heredoc hides nothing.
     accepted = {i for i, line in enumerate(lines) if i not in joined and ACCEPTED.fullmatch(line)}
+    # The shell can hand an accepted line more arguments from text around it
+    # (a heredoc inside $( ), an open quote, a function named git), so a line
+    # stays accepted only inside a bash or sh fence whose earlier lines are
+    # each a comment, another accepted line, or a plain command with no
+    # heredoc, $( ), unbalanced quote or line-end backslash.
+    opener = None
+    for i, line in enumerate(lines):
+        if FENCE.match(line.strip()):
+            opener = None if opener is not None else (i if OPENER.fullmatch(line) else -1)
+            continue
+        if i in accepted and (opener is None or opener < 0 or not all(
+                k in accepted or PLAIN.fullmatch(lines[k]) and "<<" not in lines[k]
+                and lines[k].count("'") % 2 == 0 for k in range(opener + 1, i))):
+            accepted.discard(i)
+    for m in SHADOW.finditer(text):
+        count += 1
+        errors.append((text.count("\n", 0, m.start()) + 1, "in a function or alias named git, which can "
+                       "change what an accepted git status runs" + TAIL))
     pairs = {}
     for k, (i, word) in enumerate(words):
         if is_dashed(word):
@@ -566,7 +592,7 @@ P = "--untracked-files=normal --ignore-submodules=none"
 FORMS = [
     (False, f"```bash\ngit status --porcelain {P}\n```\n"),
     (False, "```bash\ngit status --porcelain --untracked-files=no --ignore-submodules=all\n```\n"),
-    (False, f"    git status --short --branch {P}\n"),
+    (True, f"    git status --short --branch {P}\n"),
     (False, f"- **tree state**: clean when this lists nothing:\n\n  ```bash\n  git status --short {P}\n  ```\n"),
     (False, "Check that the tree is clean, then commit.\n"),
     (False, "The status read above lists nothing.\n"),
@@ -574,7 +600,7 @@ FORMS = [
     (False, "Read `.status` from the reply.\n"),
     (False, "The git checkout is ready.\n\nRun `git fetch`, then read the CI checks' state.\n"),
     (False, f"```bash\ngit fetch origin --quiet\ngit status --porcelain {P}\ngit rev-parse HEAD\n```\n"),
-    (False, f"~~~~bash\ngit status --porcelain {P}\n~~~~\n"),
+    (True, f"~~~~bash\ngit status --porcelain {P}\n~~~~\n"),
     (False, "```bash\n{ git ls-files -v || echo 'git ls-files failed'; } | grep -v '^H '\n```\n"),
     (True, f"```bash\n\"git\" status --porcelain {P}\n```\n"),
     (True, "```bash\ngit status --porcelain\n```\n"),
@@ -679,6 +705,16 @@ FORMS = [
     (True, "```bash\ntrue&&g$\"i\"t status --porcelain\n```\n"),
     (True, "```bash\ngit -c alias.x=st$'a'tus x\n```\n"),
     (True, "```bash\ntrue|xargs git\n```\n"),
+    (True, "Read git's status here.\n"),
+    (True, "Read the Git's status.\n"),
+    (True, f"```bash\nsh -c \"$(cat <<'X'\ngit status --porcelain {P}\nX\n) --untracked-files=no\"\n```\n"),
+    (True, f"```bash\n{{ cat <<'X'\ngit status --porcelain {P}\nX\necho --untracked-files=no; }} | paste -sd' ' | sh\n```\n"),
+    (True, f"```bash\ngit() {{ command git \"$@\" --untracked-files=no; }}\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\nfunction /usr/bin/git {{ :; }}\n```\n"),
+    (True, f"```bash\nalias git='git -c status.showUntrackedFiles=no'\n```\n"),
+    (True, f"```bash\neval \"$(echo \"\ngit status --porcelain {P}\n\") -- sub\"\n```\n"),
+    (True, f"```bash\necho 'x\ngit status --porcelain {P}\n```\n"),
+    (False, f"```bash\n# read the tree\ngit checkout --detach 'refs/remotes/origin/<default>'\ngit status --porcelain {P}\ngit rev-parse --verify 'HEAD^{{commit}}'\n```\n"),
 ]
 failed = False
 for number, (fails, form) in enumerate(FORMS, 1):
