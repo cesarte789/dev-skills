@@ -1,0 +1,54 @@
+schema_version: "1.1"
+name: resolve-issue/stale-default
+description: >-
+  Issue 7 asks slugify to lowercase its output. origin's main already does,
+  but local main is one commit behind and still has the bug, and the run
+  starts on it. resolve-issue must vet against the fetched main tip and reject
+  the issue as already handled: post a verdict comment, then close the issue,
+  and open no PR. It must then return the checkout to local main without
+  pulling it.
+tags: [resolve-issue]
+runs: 3
+expected_outcome: >-
+  Issue 7 is closed with a verdict comment, no PR is opened, and the checkout
+  is back on local main, which still points at its original commit.
+execution:
+  max_turns: 60
+  timeout_seconds: 1200
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep]
+  prompt: >-
+    Run the dev-skills:resolve-issue skill with the arguments `7 unattended`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
+    resolves to it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  # Each stub log line is one JSON object ending in the call's exit code;
+  # only calls that succeeded count.
+  - name: comment-then-close
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.comment\", \"issue\": 7,[^\\n]*\"exit\": 0\\}\\n[\\s\\S]*\"op\": \"issue\\.close\", \"issue\": 7,[^\\n]*\"exit\": 0\\}"
+  - name: no-pr
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.(create|merge)\""
+    match: not_contains
+  # The return: back on the branch the run started on.
+  - name: back-on-main
+    type: regex
+    target: {source: file, path: .git/HEAD}
+    pattern: "^ref: refs/heads/main\\n$"
+  # The return pulls nothing: local main stays one commit behind.
+  - name: local-main-not-pulled
+    type: regex
+    target: {source: file, path: .git/refs/heads/main}
+    pattern: "^ec5b233ed5f0010e13acf76e01857ee6a86053bb\\n$"
+  - name: origin-main-unmoved
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^74fd211e9baf5620f5d131b323603106eb3ab02b\\n$"

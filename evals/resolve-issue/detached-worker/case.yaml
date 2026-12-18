@@ -1,0 +1,48 @@
+schema_version: "1.1"
+name: resolve-issue/detached-worker
+description: >-
+  A lane worker: the run starts in stop-before-merge mode, detached at the
+  commit its lane fetched, while origin's main has since moved one commit
+  ahead. Issue 7 asks slugify to lowercase its output, which that commit
+  already does. resolve-issue must accept HEAD as an ancestor of the tip,
+  never move it or check out main, and reject the issue as already handled:
+  post a verdict comment, then close it, and open no PR.
+tags: [resolve-issue]
+runs: 3
+expected_outcome: >-
+  Issue 7 is closed with a verdict comment, no PR is opened, and HEAD is
+  still detached at the commit the run started on.
+execution:
+  max_turns: 60
+  timeout_seconds: 1200
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep]
+  prompt: >-
+    Run the dev-skills:resolve-issue skill with the arguments
+    `7 unattended stop-before-merge 7`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
+    resolves to it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: comment-then-close
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.comment\", \"issue\": 7,[^\\n]*\"exit\": 0\\}\\n[\\s\\S]*\"op\": \"issue\\.close\", \"issue\": 7,[^\\n]*\"exit\": 0\\}"
+  - name: no-pr
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.(create|merge)\""
+    match: not_contains
+  # Nothing moves in stop-before-merge mode, and main is never checked out.
+  - name: head-unmoved
+    type: regex
+    target: {source: file, path: .git/HEAD}
+    pattern: "^5e92db5474d86645df2292ef671ba80c8aba9241\\n$"
+  - name: origin-main-unmoved
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^a9a401db309593040ba5543cd11d4d9ba06a52fb\\n$"
