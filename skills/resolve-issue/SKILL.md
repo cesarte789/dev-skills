@@ -131,7 +131,7 @@ make a valid issue look already handled. Before any issue mutation, in every
 mode, read the checkout's state:
 
 ```bash
-git status --porcelain
+git status --porcelain --untracked-files=normal --ignore-submodules=none
 git symbolic-ref --quiet HEAD
 git rev-parse --verify 'HEAD^{commit}'
 git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
@@ -141,7 +141,8 @@ git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
   with outcome `stopped`, naming the paths or the error. Move nothing: the
   files may be a person's, and an untracked file Stage 1 would read is not on
   the tip either. A repo that leaves test caches unignored stops here after an
-  earlier run's tests; ignore them, or remove them by hand.
+  earlier run's tests; ignore them, or remove them by hand. The flags keep a
+  repo's `status.showUntrackedFiles` or submodule settings from hiding a file.
 - `git symbolic-ref` prints `refs/heads/<name>`: the run started on the branch
   `<name>`. It exits 1 and prints nothing: the run started detached, at the
   SHA the first `git rev-parse` prints. Any other exit or output **stops** the
@@ -154,7 +155,7 @@ and confirm it:
 
 ```bash
 git checkout --detach 'refs/remotes/origin/<default>'
-git status --porcelain
+git status --porcelain --untracked-files=normal --ignore-submodules=none
 git rev-parse --verify 'HEAD^{commit}'
 git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
 ```
@@ -181,9 +182,9 @@ exit **stops** the run with outcome `stopped`.
 Stage 2 (`rejected`, with or without Stage 6's PR, `needs-answer`, `split` or
 `stopped`), its last step puts the checkout back where it started, with no
 reset, pull, stash or clean. First run
-`git status --porcelain --untracked-files=no`: if it lists a changed tracked
-file or fails, check nothing out, since a checkout would carry those changes
-onto the branch the run started on; the outcome is then `stopped`, naming the
+`git status --porcelain --untracked-files=no --ignore-submodules=none`: if it
+lists a changed tracked file or fails, check nothing out, since a checkout
+would carry those changes onto the branch the run started on; the outcome is then `stopped`, naming the
 paths or the error, where the checkout is (the branch it is on, or the SHA it
 is detached at), and where the run started. Untracked files stay where they
 are either way. Otherwise:
@@ -684,10 +685,12 @@ When the return (Stage 0) applies, merge without `--delete-branch` (run on the
 PR's branch, that flag switches to `<default>` and pulls it):
 `gh pr merge --squash --match-head-commit <sha from rev-parse>`. The return
 then replaces the block's last line: the checkout goes back where the run
-started, and local `<default>` is not pulled. Once it is back, delete the
-branch: `git branch -D 'docs/<short-slug>'`, then
-`git push origin --delete 'docs/<short-slug>'`. A failed delete changes no
-outcome; the report names the branch left behind.
+started, and local `<default>` is not pulled. Only after that merge succeeded,
+and once the checkout is back, delete the branch:
+`git branch -D 'docs/<short-slug>'`, then
+`git push origin --delete 'docs/<short-slug>'`. When the PR stays open, delete
+nothing: its branch is the PR. A failed delete changes no outcome; the report
+names the branch left behind.
 
 In stop-before-merge mode, run the block through `gh pr create`, the
 comments-only check included, then skip the CI wait, the merge and the
