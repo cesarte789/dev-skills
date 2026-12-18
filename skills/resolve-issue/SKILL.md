@@ -149,9 +149,26 @@ git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
   run with outcome `stopped`.
 - Either `git rev-parse` fails (HEAD names no commit, or there is no fetched
   `<default>`): **stop** with outcome `stopped`.
+- `git ls-files -v` fails, or prints a line whose tag (its first character) is
+  a lower-case letter (assume-unchanged) or `S` (skip-worktree) for a file that
+  exists in the tree: **stop** with outcome `stopped`, naming the files.
+  `git status` hides edits to such a file, so the tree may differ from what it
+  reports. A skip-worktree file absent from the tree, as sparse checkout
+  leaves one, is fine.
 
-Except in stop-before-merge mode, when the two SHAs differ, move to the tip
-and confirm it:
+Except in stop-before-merge mode, when the two SHAs differ, first check that
+the move would touch no ignored file:
+
+```bash
+git ls-files -z --others --ignored --exclude-standard
+git ls-tree -r -z --name-only 'refs/remotes/origin/<default>'
+```
+
+If either fails, or a path the first prints equals one the second prints, or
+lies in a directory the second prints as a file, or is itself a directory
+above one the second prints, **stop** with outcome `stopped`, naming the paths:
+git overwrites an ignored file without warning, and the return would then
+remove it. Otherwise, move to the tip and confirm it:
 
 ```bash
 git checkout --detach 'refs/remotes/origin/<default>'
