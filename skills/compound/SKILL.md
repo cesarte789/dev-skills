@@ -200,7 +200,9 @@ All guards go in one PR, separate from the PR they came from. Run the checks
 the repo conventions require. Then run step 0's tree read again, after those
 checks, and confirm its fresh output shows only guard changes, so a file the
 checks wrote is never committed; a failed read stops the run as it does in
-step 0:
+step 0. When it lists any other file, stop and report
+`stopped: unsaved local work`, naming those paths: commit nothing, open no PR,
+and leave the files and the step 2 branch as they are. Otherwise:
 
 ```bash
 git add -A && git commit -F - <<'MSG'
