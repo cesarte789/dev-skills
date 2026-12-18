@@ -197,8 +197,10 @@ Then prune: delete any instructions-file line a new check now enforces.
 ## 3. Ship
 
 All guards go in one PR, separate from the PR they came from. Run the checks
-the repo conventions require, and confirm step 0's tree read shows only guard
-changes; a failed read stops the run as it does in step 0:
+the repo conventions require. Then run step 0's tree read again, after those
+checks, and confirm its fresh output shows only guard changes, so a file the
+checks wrote is never committed; a failed read stops the run as it does in
+step 0:
 
 ```bash
 git add -A && git commit -F - <<'MSG'
