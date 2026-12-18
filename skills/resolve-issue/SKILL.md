@@ -689,8 +689,10 @@ started, and local `<default>` is not pulled. Only after that merge succeeded,
 and once the checkout is back, delete the branch:
 `git branch -D 'docs/<short-slug>'`, then
 `git push origin --delete 'docs/<short-slug>'`. When the PR stays open, delete
-nothing: its branch is the PR. A failed delete changes no outcome; the report
-names the branch left behind.
+nothing: its branch is the PR. A failed delete changes no outcome. The report
+names a remote branch as left behind only while
+`git ls-remote --exit-code --heads origin 'refs/heads/docs/<short-slug>'` still
+finds it, since GitHub may have deleted it on merge.
 
 In stop-before-merge mode, run the block through `gh pr create`, the
 comments-only check included, then skip the CI wait, the merge and the
@@ -718,7 +720,9 @@ branch on this name alone:
   open, uncommitted edits included, and where the checkout is.
 
 Then the details: whether GitHub enforced CI on the default branch or the run
-merged on observed green CI only (Stage 0); the issue URL; the vetting verdict
+merged on observed green CI only (Stage 0); when Stage 0 moved the checkout,
+the branch or SHA the run started on, whatever the outcome, since a detached
+start may hold commits no branch keeps; the issue URL; the vetting verdict
 and its evidence; whether Stage 1b rewrote the issue before implementing it (and
 the sub-issues if it split); each open question Stage 1d settled (by the user,
 or on a recommendation with its evidence) or left open, and any `needs-answer`
