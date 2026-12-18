@@ -423,8 +423,9 @@ import sys
 # letter, digit, _ . / - quote or backslash, so shell operators such as
 # $( ; && | > end a word, and compares each word with its quotes, backslashes,
 # trailing dots and a trailing 's taken out, ignoring case. Every word git (or
-# a path ending in /git or /git.exe) followed by a word status, anywhere later
-# in the file before the next such word, is a git status. Reading no line
+# a path ending in it after / or \, with .exe, .cmd or .bat or without)
+# followed by a word status, anywhere later in the file before the next such
+# word, is a git status. Reading no line
 # breaks, quotes, fences or indentation, it cannot be cut short by any of them;
 # prose that names git and later says status with no other git between fails
 # too, so say "read" or "check" there. Whatever stands between the two words,
@@ -453,8 +454,10 @@ TAIL = "; a git setting could hide a change from it"
 
 
 def is_git(word):
-    """Whether word, its quotes, backslashes and trailing dots taken out, is git or a path to it."""
-    return re.fullmatch(r"(?:.*/)?git(?:\.exe)?", QUOTING.sub("", word).rstrip(".").lower()) is not None
+    """Whether word, its quotes, trailing dots and any path before a / or \\ taken out, is git."""
+    last = re.split(r"[/\\]", word.rstrip("."))[-1]
+    return (re.fullmatch(r"git(?:\.exe|\.cmd|\.bat)?", QUOTING.sub("", last).rstrip(".").lower()) is not None
+            or re.fullmatch(r"(?:.*/)?git(?:\.exe)?", QUOTING.sub("", word).rstrip(".").lower()) is not None)
 
 
 def is_status(word):
@@ -580,6 +583,9 @@ FORMS = [
     (True, "```bash\n!git status\n```\n"),
     (True, "Run git status, then commit.\n"),
     (True, "Run git status.\n"),
+    (True, "```powershell\n'C:\\Program Files\\Git\\bin\\git.exe' status\n```\n"),
+    (True, "```powershell\n& \"C:\\Git\\bin\\git.exe\" status --porcelain\n```\n"),
+    (True, "```bat\ngit.cmd status\n```\n"),
     (True, "```bash\ngit -C x \\\n  -c 'a\nb' status --porcelain\n```\n"),
     (True, "```bash\ngit \\\n  -C \"$(\npwd)\" status\n```\n"),
     (True, "```bash\ngit -C \"$(\n  git rev-parse --show-toplevel\n  true\n)\" status --porcelain\n```\n"),

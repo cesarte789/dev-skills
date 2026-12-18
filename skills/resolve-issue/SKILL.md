@@ -140,7 +140,7 @@ git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
 { git ls-files -v || echo 'git ls-files failed'; } | grep -v '^H '
 ```
 
-- the read lists anything, untracked files included, or fails: **stop**
+- the first command lists anything, untracked files included, or fails: **stop**
   with outcome `stopped`, naming the paths or the error. Move nothing: the
   files may be a person's, and an untracked file Stage 1 would read is not on
   the tip either. A repo that leaves test caches unignored stops here after an
@@ -189,8 +189,8 @@ git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
 ```
 
 From the moment that checkout succeeds, the run has **moved the checkout**. If
-the checkout fails, or afterwards the read lists anything or fails, or the
-two SHAs are missing or differ, **stop** with outcome `stopped`. A submodule
+the checkout fails, or afterwards the second command lists anything or fails,
+or the two SHAs are missing or differ, **stop** with outcome `stopped`. A submodule
 whose recorded commit differs at the tip stops the run here too: the move
 leaves submodule work trees as they were, so the tree no longer matches the
 tip. Nothing is reset and no branch
