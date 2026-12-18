@@ -218,8 +218,9 @@ End the commit message with the Co-Authored-By trailer used in this repo. Open
 the PR as a draft: step 4 polishes it. No lesson worth a guard means no PR: say
 so. When the only guards are suggested rules for a repo with no instructions
 file, there is nothing to commit either: open no PR, and give the rules in the
-report. A run that opens no PR returns to the branch step 0 noted and deletes
-the branch step 2 created.
+report. A run that opens no PR for one of these two reasons returns to the
+branch step 0 noted and deletes the branch step 2 created; the stop above on
+a non-guard file does neither.
 
 ## 4. Polish and merge
 
