@@ -120,8 +120,7 @@ git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 're
 ```
 
 No local `<default>` (`git show-ref` exits 1, no count) means nothing is
-unpushed. A count above 0 (Stage 1 would vet commits that never landed, and the
-post-merge sync would fail), or a fetch or count that fails, **stops** the run
+unpushed. A count above 0 (the post-merge sync would fail), or a fetch or count that fails, **stops** the run
 with outcome `stopped`, reporting the count or the failure.
 
 **The vetted tree.** Stage 1 and every reader it spawns read the checkout, so
@@ -270,7 +269,10 @@ gh issue list --search '<key terms>' --state all --limit 10
 gh pr list --search '<key terms>' --state all --limit 10
 ```
 
-An issue **makes sense** when all of these hold:
+An issue **makes sense** when all of these hold. In them, and wherever later
+stages judge what is on `<default>`, `<default>` means the tree Stage 0
+checked (the fetched tip, or in stop-before-merge mode the lane's HEAD), never
+the local `<default>` branch, which may be behind:
 
 1. **Real** — the bug reproduces on `<default>`, or the gap exists.
 2. **Correct premise** — not a misreading of the code, a stale version, or
@@ -667,7 +669,7 @@ non-obvious constraint (ordering, precision, a third-party API quirk), or a
 Stage 1c decline about the code rather than this issue.
 
 **Skip it** when the rejection says nothing about the code (a duplicate,
-already fixed on `<default>`, cannot reproduce, a stale version, out of scope),
+already fixed on `<default>` as Stage 1 reads it, cannot reproduce, a stale version, out of scope),
 when a comment there already says it (extend it only if it lacks the reason),
 or when no place is the right anchor; say so.
 

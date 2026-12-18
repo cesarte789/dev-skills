@@ -116,6 +116,9 @@ lines, list every guard PR `compound` opened during the run with its state:
 merged, or left open and why (or say none did), then each **Plugin
 suggestions** entry `resolve-issue` reported, verbatim: in a consuming repo
 these are the only way a flaw in these skills reaches a human. End on
-`<default>`, synced to the last merge, unless stage 1 stopped the loop, or
+`<default>`, synced to the last merge: a run that went back where it started
+(`resolve-issue`'s Stage 0) can leave it behind a merge of its own, so sync it
+once more with stage 1's `git checkout '<default>' && git pull --ff-only`.
+That holds unless stage 1 stopped the loop, or
 `resolve-issue` ended `stopped`: the checkout then stays where that run left
 it.
