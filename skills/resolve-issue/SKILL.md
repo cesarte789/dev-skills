@@ -162,7 +162,10 @@ git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
 
 From the moment that checkout succeeds, the run has **moved the checkout**. If
 the checkout fails, or afterwards `git status` lists anything or fails, or the
-two SHAs are missing or differ, **stop** with outcome `stopped`. Nothing is reset and no branch
+two SHAs are missing or differ, **stop** with outcome `stopped`. A submodule
+whose recorded commit differs at the tip stops the run here too: the move
+leaves submodule work trees as they were, so the tree no longer matches the
+tip. Nothing is reset and no branch
 moves, so local branches and commits stay as they were. When the SHAs already
 match, nothing moves.
 
@@ -182,12 +185,14 @@ exit **stops** the run with outcome `stopped`.
 Stage 2 (`rejected`, with or without Stage 6's PR, `needs-answer`, `split` or
 `stopped`), its last step puts the checkout back where it started, with no
 reset, pull, stash or clean. First run
-`git status --porcelain --untracked-files=no --ignore-submodules=none`: if it
+`git status --porcelain --untracked-files=no --ignore-submodules=all`: if it
 lists a changed tracked file or fails, check nothing out, since a checkout
 would carry those changes onto the branch the run started on; the outcome is then `stopped`, naming the
 paths or the error, where the checkout is (the branch it is on, or the SHA it
 is detached at), and where the run started. Untracked files stay where they
-are either way. Otherwise:
+are either way, and so do submodule work trees: a checkout without
+`--recurse-submodules` never changes them, so a submodule the move left out of
+step with the tip is no reason to stay. Otherwise:
 
 ```bash
 git checkout '<name>'                  # it started on the branch <name>
