@@ -580,7 +580,15 @@ def check(text):
                     kept.discard(i)
                 continue
             if html is not None:
-                if (html and html in line.lower()) or (not html and not line.strip()):
+                # A <pre>, <!-- or other kind with an end marker can start
+                # inside a block that ends at a blank line, and then holds
+                # on to its own marker.
+                inner = HTML_OPEN.match(line)
+                if not html and inner and HTML_END.get(inner.group(1).lower()):
+                    html = HTML_END[inner.group(1).lower()]
+                    if html in line.lower()[line.index("<") + 2:]:
+                        html = ""
+                elif (html and html in line.lower()) or (not html and not line.strip()):
                     html = None
                 kept.discard(i)
                 continue
@@ -821,6 +829,8 @@ FORMS = [
     (True, f"<!X\n\n```bash\ngit status --porcelain {P}\n```\n>\n"),
     (True, f"<b>Check</b> the tree:\n```bash\ngit update-index --assume-unchanged x\n\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, f"<default> is the branch\n```bash\ngit config alias.x y\n\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"<x\n<pre>\ngit config status.showUntrackedFiles no\n\n```bash\ngit status --porcelain {P}\n```\n</pre>\n"),
+    (True, f"<x\n<!--\ngit config alias.x y\n\n```bash\ngit status --porcelain {P}\n```\n-->\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
