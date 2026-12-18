@@ -138,7 +138,7 @@ The entries:
   result onto these five states.
 - **CI logs** — for a failed check: `gh run view <run-id> --log-failed`,
   `<run-id>` being the digits after `/runs/` in that check's `link`. A check
-  whose `link` holds no such run (a third-party status or app) has no logs
+  whose `link` holds no such run (a third-party commit check or app) has no logs
   here: diagnose it from its name, description and `link`.
 - **mark ready** — `gh pr ready <N>`
 - **comment on the PR** — the body on stdin:
@@ -387,7 +387,7 @@ wherever the failed sync left it.
 Summarize: how many iterations, what was fixed each round, the review
 composition (reviewers per round; whether `security-review` ran and each of
 its findings' outcomes — fixed, or dismissed with the reason — or why the
-pass was not needed), the final test/build status, and the PR URL. If you
+pass was not needed), the final test/build result, and the PR URL. If you
 stopped at the cap, say so and never call the result clean (the comment rule
 above says why) — list what remains or landed unreviewed so the user can
 decide. If the run ended on genuine steering from outside the diff, lead with

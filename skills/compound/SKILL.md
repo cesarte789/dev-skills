@@ -36,7 +36,7 @@ description: >-
 
 > ⚠️ Each guard PR is **merged to the default branch** without a human
 > reviewing it, one that adds a line to the instructions file included. On a
-> default branch that requires no status check, the green CI `polish-pr`
+> default branch that requires no CI check, the green CI `polish-pr`
 > observed is the only guard on that merge.
 
 > `<default>` below is the repo's default branch, whatever its name. Resolve it
@@ -197,7 +197,8 @@ Then prune: delete any instructions-file line a new check now enforces.
 ## 3. Ship
 
 All guards go in one PR, separate from the PR they came from. Run the checks
-the repo conventions require, and confirm step 0's status command shows only guard changes:
+the repo conventions require, and confirm step 0's tree read shows only guard
+changes; a failed read stops the run as it does in step 0:
 
 ```bash
 git add -A && git commit -F - <<'MSG'

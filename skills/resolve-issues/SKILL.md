@@ -49,7 +49,7 @@ to `<default>` at a time.
 > ⚠️ This runs unattended and both **merges to the default branch** and **closes
 > issues** on its own. No human vets each issue or reviews each PR before it
 > lands. Use it only where that is acceptable (low-stakes work, or a default
-> branch protected by required CI). On a default branch that requires no status
+> branch protected by required CI). On a default branch that requires no CI
 > check, only `resolve-issue`'s own CI waits guard each merge, and GitHub will
 > not stop a merge that skips them.
 

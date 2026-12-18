@@ -34,7 +34,7 @@ description: >-
 > unprefixed.
 
 > ⚠️ A new docs PR is **merged to the default branch** without a human
-> reviewing it. On a default branch that requires no status check, the green CI
+> reviewing it. On a default branch that requires no CI check, the green CI
 > `polish-pr` observed is the only guard on that merge.
 
 > `<default>` below is the repo's default branch, whatever its name. Resolve it

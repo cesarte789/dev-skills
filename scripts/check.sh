@@ -423,19 +423,15 @@ import sys
 # letter, digit, _ . / - quote or backslash, so shell operators such as
 # $( ; && | > end a word, and compares each word with its quotes, backslashes,
 # trailing dots and a trailing 's taken out, ignoring case. Every word git (or
-# a path ending in /git or /git.exe) followed by a word status, before the next
-# such word, is a git status: on the same line, on the next line (a soft line
-# break in prose), or on a further line that a backslash at a line end or a
-# code span still open (an odd number of single backticks since the last blank
-# line) joins on, or, when the git word's line leaves a quote, a parenthesis or
-# a heredoc open (an odd number of ' or ", more ( than ), or a <<), anywhere
-# before the next git word, since those carry a shell command across any number
-# of lines. This reads no fence or indentation, so no Markdown shape can end
-# the reach early. Whatever stands between them, global options or not, it
-# passes only as an accepted command: git status on one line that nothing
-# joins to the line before, followed directly by long options separated by
-# blanks, each on the ALLOWED list below, with exactly one
-# --untracked-files=<mode> and exactly one --ignore-submodules=<mode> among
+# a path ending in /git or /git.exe) followed by a word status, anywhere later
+# in the file before the next such word, is a git status. Reading no line
+# breaks, quotes, fences or indentation, it cannot be cut short by any of them;
+# prose that names git and later says status with no other git between fails
+# too, so say "read" or "check" there. Whatever stands between the two words,
+# it passes only as an accepted command: git status on one line that no
+# backslash or open code span joins to the line before, followed directly by
+# long options separated by blanks, each on the ALLOWED list below, with exactly
+# one --untracked-files=<mode> and exactly one --ignore-submodules=<mode> among
 # them. None on that list takes a separate value, so none can swallow the
 # option after it, and a second mode cannot undo the first. A whole line leaves
 # no room for a pathspec or other argument to narrow it, so a git status in a
@@ -478,7 +474,8 @@ def check(text):
             errors.append((text.count("\n", 0, word.start()) + 1, "in a word that reads " + bare
                            + " only once its quotes, backslashes or line end are taken out" + TAIL))
     lines = text.split("\n")
-    # A line that a backslash or an open code span joins onto the line before.
+    # A line that a backslash or an open code span joins onto the line before:
+    # a git status there is not alone on its line.
     joined = set()
     ticks = 0
     for i, line in enumerate(lines):
@@ -488,32 +485,15 @@ def check(text):
         if i and lines[i - 1].strip() and (lines[i - 1].rstrip().endswith("\\") or ticks % 2):
             joined.add(i)
         ticks += FENCE.sub("", line).count("`")
-    # A line that leaves a quote, a parenthesis or a heredoc open can carry a
-    # shell command across any number of lines, blank ones included.
-    def opens(line):
-        return (line.count("'") % 2 or line.count('"') % 2 or line.count("(") > line.count(")")
-                or "<<" in line)
-
-    # Pairs: a status on the git word's line or the next one, which a soft line
-    # break joins in prose, on a further line a backslash or code span joins, or,
-    # when the git word's line opens a quote, parenthesis or heredoc, anywhere
-    # before the next git word.
-    words = []
-    for i, line in enumerate(lines):
-        if not line.strip():
-            words.append((i, None))
-            continue
-        words += [(i, word) for word in re.split(r"[^A-Za-z0-9_./'\"\\-]+", line) if word]
+    # Pairs: each git word with the first status word after it, anywhere in
+    # the file, unless another git word comes first.
+    words = [(i, word) for i, line in enumerate(lines)
+             for word in re.split(r"[^A-Za-z0-9_./'\"\\-]+", line) if word]
     pairs = {}
     for k, (i, word) in enumerate(words):
-        if word is None or not is_git(word):
+        if not is_git(word):
             continue
         for j, later in words[k + 1:]:
-            if opens(lines[i]):
-                if later is None:
-                    continue
-            elif later is None or (j > i + 1 and j not in joined):
-                break
             if is_git(later):
                 break
             if is_status(later):
@@ -551,6 +531,7 @@ FORMS = [
     (False, "The status read above lists nothing.\n"),
     (False, "```bash\ngit log --format='%s' -- status.md\n```\n"),
     (False, "Read `.status` from the reply.\n"),
+    (False, "The git checkout is ready.\n\nRun `git fetch`, then read the CI checks' state.\n"),
     (False, f"```bash\ngit fetch origin --quiet\ngit status --porcelain {P}\ngit rev-parse HEAD\n```\n"),
     (False, f"~~~~bash\ngit status --porcelain {P}\n~~~~\n"),
     (False, "```bash\n{ git ls-files -v || echo 'git ls-files failed'; } | grep -v '^H '\n```\n"),
@@ -599,6 +580,12 @@ FORMS = [
     (True, "```bash\n!git status\n```\n"),
     (True, "Run git status, then commit.\n"),
     (True, "Run git status.\n"),
+    (True, "```bash\ngit -C x \\\n  -c 'a\nb' status --porcelain\n```\n"),
+    (True, "```bash\ngit \\\n  -C \"$(\npwd)\" status\n```\n"),
+    (True, "```bash\ngit -C \"$(\n  git rev-parse --show-toplevel\n  true\n)\" status --porcelain\n```\n"),
+    (True, "```bash\ngit -C \"a\\\"b\nc\nd\" status --porcelain\n```\n"),
+    (True, "```bash\ngit -C ${x:-a\nb\nc} status --porcelain\n```\n"),
+    (True, "The git checkout is ready.\n\nLater, read its status.\n"),
     (True, "~~~bash\ngit -C \"$(cat <<'X'\n```\nX\n)\" status --porcelain\n~~~\n"),
     (True, "````bash\ngit -C \"$(cat <<'X'\n```\nX\n)\" status --porcelain\n````\n"),
     (True, "```bash\ngit -C \"$(cat <<'X'\n~~~~\nX\n)\" status\n```\n"),
