@@ -424,10 +424,12 @@ import sys
 # by ", compared ignoring case". Between the words stand spaces or tabs, or one
 # line end with indentation, never a blank line; after "case" comes a blank, a
 # line end, the end of the text or one of . , ; : ). Every other spelling
-# fails. The check does not tell which backtick opens a code span. A
-# lower-case or title-case state, or one joined to a letter, digit or _
-# (MERGED_AT), is beyond this check, and it passes untouched.
-WORD = re.compile(r"(?<![A-Za-z0-9_])(?:OPEN|CLOSED|MERGED)(?![A-Za-z0-9_])")
+# fails. The check does not tell which backtick opens a code span. It counts
+# the word wherever no upper-case letter touches it, so an escape (\bOPEN,
+# \tMERGED) or a joined name (MERGED_AT) counts too; only a longer upper-case
+# word (REOPENED) is another word. A lower-case or title-case state is beyond
+# this check, and it passes untouched.
+WORD = re.compile(r"(?<![A-Z])(?:OPEN|CLOSED|MERGED)(?![A-Z])")
 SEP = r"(?:[ \t]+|[ \t]*\n[ \t]*)"
 SHAPE = re.compile(r"`(OPEN|CLOSED|MERGED)`," + SEP + "compared" + SEP + "ignoring" + SEP + r"case(?=[ \t\n.,;:)]|\Z)")
 
@@ -457,7 +459,12 @@ FORMS = [
     (True, "`OPEN `, compared ignoring case\n"),
     (False, "skip unless the state is `open`.\n"),
     (False, "skip unless the state is `Open`, `Closed` or `Merged`.\n"),
-    (False, "read `MERGED_AT` and `OPEN2`.\n"),
+    (True, "read `MERGED_AT`.\n"),
+    (True, "read `OPEN2`.\n"),
+    (True, "```bash\ngrep -E '\\bMERGED\\b'\n```\n"),
+    (True, "printf '%s\\nCLOSED'\n"),
+    (False, "`OPEN`,\tcompared\tignoring case\n"),
+    (False, "`OPEN`, compared ignoring case, `CLOSED`, compared ignoring case; `MERGED`, compared ignoring case: done\n"),
     (False, "is `OPEN`, compared ignoring case"),
     (True, "`OPEN`, compared ignoring case-sensitively\n"),
     (True, "`OPEN`,\n\ncompared ignoring case\n"),
@@ -476,11 +483,11 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
     lines, count = check(open(path, encoding="utf-8").read())
     checked += count
     for line in lines:
-        print(f"error: {path}:{line}: an issue or pull request state is compared without ignoring case; "
-              "write it as the word between backticks followed by \", compared ignoring case\"", file=sys.stderr)
+        print(f"error: {path}:{line}: OPEN, CLOSED or MERGED is not written as the word between backticks "
+              "followed by \", compared ignoring case\"", file=sys.stderr)
         failed = True
 if not failed:
-    print(f"every upper-case issue or pull request state is compared ignoring case, at {checked} state words")
+    print(f"every OPEN, CLOSED or MERGED in the skills says it is compared ignoring case, at {checked} words")
 sys.exit(1 if failed else 0)
 PY
 
