@@ -522,6 +522,12 @@ def check(text):
     """Return (errors, count): a (line, reason) per fault in text, and how many git status it held to the rule."""
     errors = []
     count = 0
+    # Markdown ends a line at a lone carriage return too, which these lines
+    # do not, so the two could disagree on where a fence is.
+    for m in re.finditer(r"\r(?!\n)", text):
+        count += 1
+        errors.append((text.count("\n", 0, m.start()) + 1, "after a lone carriage return, which Markdown "
+                       "reads as a line end" + TAIL))
     for word in re.finditer(r"(?:" + CONTINUED.pattern + r"|[^\s`])+", text):
         joined = CONTINUED.sub("", word.group(0))
         line = text.count("\n", 0, word.start()) + 1
@@ -862,6 +868,7 @@ FORMS = [
     (True, f"<scripts>\n</script>\n```\n\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, f"```x``\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, f"```x`\n\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"a\r```\ngit update-index --skip-worktree README.md\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
