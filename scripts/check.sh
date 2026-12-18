@@ -408,6 +408,110 @@ if not failed:
 sys.exit(1 if failed else 0)
 PY
 
+# gh's --json prints an issue state, OPEN or CLOSED, in upper case, and the
+# REST call a skill falls back to prints the same state in lower case. So a
+# skill that compares one must ignore case, and every OPEN or CLOSED in a skill
+# is written in the one shape that says so. A pull request has no such pair:
+# gh prints MERGED where REST prints closed and sets a separate merged field,
+# so MERGED fails in every shape, and a CLOSED read from a pull request is
+# beyond this check, which cannot tell what a state was read from. The check
+# claims the upper-case words only: open, closed and merged are also ordinary
+# words (an open PR, the merged outcome), and no written shape tells one of
+# those from a comparison.
+python3 - <<'PY'
+import glob
+import re
+import sys
+
+# No Markdown parsing: OPEN or CLOSED, wherever it stands (prose, a code
+# span, a fence, a --jq filter), passes only between two backticks followed
+# by ", compared ignoring case". Between the words stand spaces or tabs, or one
+# line end with indentation, never a blank line; after "case" comes a blank, a
+# line end, the end of the text or one of . , ; : ). Every other spelling
+# fails. The check does not tell which backtick opens a code span. It counts
+# the word wherever no ASCII upper-case letter touches it, so an escape
+# (\bOPEN, \tMERGED) or a joined name (MERGED_AT, IS_OPEN) counts too; only a
+# longer upper-case word (REOPENED) is another word. A lower-case or
+# title-case state is beyond this check, and it passes untouched.
+WORD = re.compile(r"(?<![A-Z])(?:OPEN|CLOSED|MERGED)(?![A-Z])")
+SEP = r"(?:[ \t]+|[ \t]*\n[ \t]*)"
+SHAPE = re.compile(r"`(OPEN|CLOSED)`," + SEP + "compared" + SEP + "ignoring" + SEP + r"case(?=[ \t\n.,;:)]|\Z)")
+
+
+def check(text):
+    """Return the line of each state word not written in the accepted shape, and the count of words."""
+    accepted = {m.start(1) for m in SHAPE.finditer(text)}
+    words = list(WORD.finditer(text))
+    return [text.count("\n", 0, m.start()) + 1 for m in words if m.start() not in accepted], len(words)
+
+
+# (must fail, text): run first, so an edit that reopens a form fails here.
+FORMS = [
+    (False, "No state here.\n"),
+    (False, "the state is not `OPEN`, compared ignoring case (a REST stand-in prints `open`)\n"),
+    (False, "prints `CLOSED`, compared\nignoring case).\n"),
+    (False, "- `CLOSED`,\n  compared ignoring case\n"),
+    (True, "`MERGED`, compared ignoring case\n"),
+    (True, "read `IS_MERGED` and `PR2OPEN`.\n"),
+    (True, "read `IS_OPEN`.\n"),
+    (True, "read `PR2OPEN`.\n"),
+    (True, "`OPEN` , compared ignoring case\n"),
+    (True, "`OPEN`, Compared ignoring case\n"),
+    (True, "`OPEN`, compared Ignoring case\n"),
+    (False, "REOPENED and OPENING are other words.\n"),
+    (True, "prints `CLOSED`.\n"),
+    (True, "If it is no longer OPEN, skip it.\n"),
+    (True, "`OPEN` compared ignoring case\n"),
+    (True, "`OPEN`, compared ignoring Case\n"),
+    (True, "`OPEN`, compared ignoring cases\n"),
+    (True, "'OPEN', compared ignoring case\n"),
+    (True, "`OPEN` or `CLOSED`, compared ignoring case\n"),
+    (True, "```bash\ngh pr view 1 --json state --jq '.state == \"MERGED\"'\n```\n"),
+    (True, "`OPEN `, compared ignoring case\n"),
+    (False, "skip unless the state is `open`.\n"),
+    (False, "skip unless the state is `Open`, `Closed` or `Merged`.\n"),
+    (True, "read `MERGED_AT`.\n"),
+    (True, "read `OPEN2`.\n"),
+    (True, "```bash\ngrep -E '\\bMERGED\\b'\n```\n"),
+    (True, "printf '%s\\nCLOSED'\n"),
+    (False, "`OPEN`,\tcompared\tignoring case\n"),
+    (False, "`OPEN`, compared ignoring case, `CLOSED`, compared ignoring case; `OPEN`, compared ignoring case: done\n"),
+    (False, "is `OPEN`, compared ignoring case"),
+    (True, "`OPEN`, compared ignoring case-sensitively\n"),
+    (True, "`OPEN`,\n\ncompared ignoring case\n"),
+    (True, "`OPEN`,\u00a0compared ignoring case\n"),
+    (True, "`OPEN`, compared\fignoring case\n"),
+    (True, "the issue is OPENed.\n"),
+    (True, "`OPEN`,compared ignoring case\n"),
+    (True, "`OPEN`, comparedignoring case\n"),
+    (True, "isOPENstate\n"),
+    (False, "REOPEN and PRECLOSED are other words.\n"),
+    (False, "`OPEN`, compared ignoring case\tthen go on\n"),
+    (False, "`CLOSED`, compared ignoring case.\n"),
+    (False, "`OPEN`, compared\n\tignoring case\n"),
+    (False, "`OPEN`, compared \t\nignoring case\n"),
+]
+failed = False
+for number, (fails, form) in enumerate(FORMS, 1):
+    if bool(check(form)[0]) != fails:
+        print(f"error: the state-case check {'passes' if fails else 'fails'} form {number} of its own "
+              f"fixed set, which it must {'fail' if fails else 'pass'}: {form!r}", file=sys.stderr)
+        failed = True
+
+checked = 0
+for path in sorted(glob.glob("skills/*/SKILL.md")):
+    lines, count = check(open(path, encoding="utf-8").read())
+    checked += count
+    for line in lines:
+        print(f"error: {path}:{line}: OPEN or CLOSED is not written as the word between backticks followed by "
+              "\", compared ignoring case\", or MERGED is used: the REST fallback reports a merge as the state "
+              "closed with a merged field", file=sys.stderr)
+        failed = True
+if not failed:
+    print(f"every OPEN or CLOSED in the skills says it is compared ignoring case, and none uses MERGED, at {checked} words")
+sys.exit(1 if failed else 0)
+PY
+
 # Run-time text in a command template is single-quoted or in a quoted heredoc,
 # never in double quotes (.claude/CLAUDE.md, Writing skills). <default>, the
 # branch name the remote reports, is also never left bare: unquoted, the shell
