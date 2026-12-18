@@ -420,12 +420,16 @@ import re
 import sys
 
 # No Markdown parsing: the upper-case word, wherever it stands (prose, a code
-# span, a fence, a --jq filter), passes only as a code span followed by
-# ", compared ignoring case", with blanks or line ends between the words.
-# Every other spelling fails. A lower-case or title-case state is beyond this
-# check, and it passes untouched.
+# span, a fence, a --jq filter), passes only between two backticks followed
+# by ", compared ignoring case". Between the words stand spaces or tabs, or one
+# line end with indentation, never a blank line; after "case" comes a blank, a
+# line end, the end of the text or one of . , ; : ). Every other spelling
+# fails. The check does not tell which backtick opens a code span. A
+# lower-case or title-case state, or one joined to a letter, digit or _
+# (MERGED_AT), is beyond this check, and it passes untouched.
 WORD = re.compile(r"(?<![A-Za-z0-9_])(?:OPEN|CLOSED|MERGED)(?![A-Za-z0-9_])")
-SHAPE = re.compile(r"`(OPEN|CLOSED|MERGED)`,\s+compared\s+ignoring\s+case(?![A-Za-z0-9_])")
+SEP = r"(?:[ \t]+|[ \t]*\n[ \t]*)"
+SHAPE = re.compile(r"`(OPEN|CLOSED|MERGED)`," + SEP + "compared" + SEP + "ignoring" + SEP + r"case(?=[ \t\n.,;:)]|\Z)")
 
 
 def check(text):
@@ -452,6 +456,13 @@ FORMS = [
     (True, "```bash\ngh pr view 1 --json state --jq '.state == \"MERGED\"'\n```\n"),
     (True, "`OPEN `, compared ignoring case\n"),
     (False, "skip unless the state is `open`.\n"),
+    (False, "skip unless the state is `Open`, `Closed` or `Merged`.\n"),
+    (False, "read `MERGED_AT` and `OPEN2`.\n"),
+    (False, "is `OPEN`, compared ignoring case"),
+    (True, "`OPEN`, compared ignoring case-sensitively\n"),
+    (True, "`OPEN`,\n\ncompared ignoring case\n"),
+    (True, "`OPEN`,\u00a0compared ignoring case\n"),
+    (True, "`OPEN`, compared\fignoring case\n"),
 ]
 failed = False
 for number, (fails, form) in enumerate(FORMS, 1):
@@ -466,7 +477,7 @@ for path in sorted(glob.glob("skills/*/SKILL.md")):
     checked += count
     for line in lines:
         print(f"error: {path}:{line}: an issue or pull request state is compared without ignoring case; "
-              "write it as the word in a code span followed by \", compared ignoring case\"", file=sys.stderr)
+              "write it as the word between backticks followed by \", compared ignoring case\"", file=sys.stderr)
         failed = True
 if not failed:
     print(f"every upper-case issue or pull request state is compared ignoring case, at {checked} state words")
