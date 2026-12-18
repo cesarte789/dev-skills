@@ -75,12 +75,13 @@ Check the tree once, before anything else, in both modes:
 git status --porcelain --untracked-files=normal --ignore-submodules=none
 ```
 
-If it lists anything, **stop the sweep** and report the paths it listed. Every
-issue's `polish-pr` needs a clean tree in this checkout, and stops on a file
-that is not its PR's, so a sweep on a dirty checkout would strand one draft PR
-per run. Read and change no issue first, and leave the checkout as it is: no
-checkout, no pull. The report for this ending holds the paths and nothing
-else of the Report section, which describes a sweep that started.
+If it lists anything or fails, **stop the sweep** and report the paths it
+listed or the error. Every issue's `polish-pr` needs a clean tree in this
+checkout, and stops on a file that is not its PR's, so a sweep on a dirty
+checkout would strand one draft PR per run. Read and change no issue first, and
+leave the checkout as it is: no checkout, no pull. The report for this ending
+holds the paths or the error and nothing else of the Report section, which
+describes a sweep that started.
 
 Then check that local `<default>` holds no unpushed commits:
 

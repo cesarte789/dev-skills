@@ -427,9 +427,11 @@ import sys
 # such word, is a git status: on the same line, on the next line (a soft line
 # break in prose), or on a further line that a backslash at a line end or a
 # code span still open (an odd number of single backticks since the last blank
-# line) joins on, and, for a git word in a fence (``` or ~~~), anywhere before
-# the fence ends, since a quote, $( or heredoc can carry a shell command across
-# any number of lines. Whatever stands between them, global options or not, it
+# line) joins on, or, when the git word's line leaves a quote, a parenthesis or
+# a heredoc open (an odd number of ' or ", more ( than ), or a <<), anywhere
+# before the next git word, since those carry a shell command across any number
+# of lines. This reads no fence or indentation, so no Markdown shape can end
+# the reach early. Whatever stands between them, global options or not, it
 # passes only as an accepted command: git status on one line that nothing
 # joins to the line before, followed directly by long options separated by
 # blanks, each on the ALLOWED list below, with exactly one
@@ -451,7 +453,6 @@ ALLOWED = UNTRACKED | SUBMODULES | {"--porcelain", "--porcelain=v1", "--porcelai
 QUOTING = re.compile(r"[\"'\\]")
 CONTINUED = re.compile(r"\\\n[ \t>]*")
 FENCE = re.compile(r"`{3,}")
-FENCE_LINE = re.compile(r"[ \t>]*(?:(?:[-*+]|[0-9]+[.)])[ \t]+)?(?:`{3,}|~{3,})")
 TAIL = "; a git setting could hide a change from it"
 
 
@@ -487,24 +488,16 @@ def check(text):
         if i and lines[i - 1].strip() and (lines[i - 1].rstrip().endswith("\\") or ticks % 2):
             joined.add(i)
         ticks += FENCE.sub("", line).count("`")
-    # Fenced lines: shell lines, where an open quote, $( or heredoc can carry a
-    # command across any number of lines, so pairing runs to the fence's end.
-    fence_end = {}
-    opened = None
-    for i, line in enumerate(lines):
-        if FENCE_LINE.match(line):
-            if opened is None:
-                opened = i
-            else:
-                for k in range(opened, i + 1):
-                    fence_end[k] = i
-                opened = None
-    if opened is not None:
-        for k in range(opened, len(lines)):
-            fence_end[k] = len(lines)
+    # A line that leaves a quote, a parenthesis or a heredoc open can carry a
+    # shell command across any number of lines, blank ones included.
+    def opens(line):
+        return (line.count("'") % 2 or line.count('"') % 2 or line.count("(") > line.count(")")
+                or "<<" in line)
+
     # Pairs: a status on the git word's line or the next one, which a soft line
-    # break joins in prose, on a further line a backslash or code span joins, or
-    # anywhere before the end of the fence the git word stands in.
+    # break joins in prose, on a further line a backslash or code span joins, or,
+    # when the git word's line opens a quote, parenthesis or heredoc, anywhere
+    # before the next git word.
     words = []
     for i, line in enumerate(lines):
         if not line.strip():
@@ -516,9 +509,7 @@ def check(text):
         if word is None or not is_git(word):
             continue
         for j, later in words[k + 1:]:
-            if i in fence_end:
-                if j > fence_end[i]:
-                    break
+            if opens(lines[i]):
                 if later is None:
                     continue
             elif later is None or (j > i + 1 and j not in joined):
@@ -608,6 +599,12 @@ FORMS = [
     (True, "```bash\n!git status\n```\n"),
     (True, "Run git status, then commit.\n"),
     (True, "Run git status.\n"),
+    (True, "~~~bash\ngit -C \"$(cat <<'X'\n```\nX\n)\" status --porcelain\n~~~\n"),
+    (True, "````bash\ngit -C \"$(cat <<'X'\n```\nX\n)\" status --porcelain\n````\n"),
+    (True, "```bash\ngit -C \"$(cat <<'X'\n~~~~\nX\n)\" status\n```\n"),
+    (True, "```bash\ncat <<'X'\n~~~~\nX\ngit -C \"$(\npwd\n)\" status\n```\n"),
+    (True, "    git -C 'a\n    b\n    c' status --porcelain\n"),
+    (True, "Run:\n\n    git -C \"$(\n      pwd\n    )\" status\n"),
     (True, "```bash\ngit -C \"$(\n  pwd\n)\" status --porcelain\n```\n"),
     (True, "```bash\ngit -C 'a\nb\nc' status --porcelain\n```\n"),
     (True, "```bash\ngit -c a.b='x\ny\nz' status\n```\n"),

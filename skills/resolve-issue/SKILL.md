@@ -152,8 +152,8 @@ git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
   run with outcome `stopped`.
 - Either `git rev-parse` fails (HEAD names no commit, or there is no fetched
   `<default>`): **stop** with outcome `stopped`.
-- The last command prints `git ls-files failed`, or a line whose tag (its
-  first character) is a lower-case letter (assume-unchanged), or `S`
+- The last command prints `git ls-files failed`, or a line whose tag, its
+  first character, is a lower-case letter (assume-unchanged), or `S`
   (skip-worktree) for a file that exists in the tree: **stop** with outcome
   `stopped`, naming the files. It prints only lines not tagged `H`, a plain
   tracked file, so no output is the usual answer.
