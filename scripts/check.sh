@@ -422,8 +422,9 @@ import sys
 # fails. The check splits the file into units: a line, joined to the next while
 # it ends in a backslash or holds a code span still open (an odd number of
 # single backticks so far), up to a blank line. It splits each unit into words
-# at blanks and backticks, takes the quotes and backslashes out of each word,
-# and finds every word git (or a path ending in /git) followed, before the next
+# at every character but a letter, digit, _ . / - quote or backslash, so shell
+# operators such as $( ; && | > end a word, then takes the quotes and
+# backslashes out of each word, and finds every word git (or a path ending in /git) followed, before the next
 # such word, by a word status. Whatever stands between them, global options or
 # not, each such pair is a git status, and it passes only as an accepted
 # command: a unit of one line that holds git status followed directly by long
@@ -474,7 +475,7 @@ def check(text):
             errors.append((text.count("\n", 0, word.start()) + 1, "in a word that reads " + bare
                            + " only once its quotes, backslashes or line end are taken out" + TAIL))
     for number, group in units(text):
-        words = [QUOTING.sub("", word) for word in re.split(r"[\s`]+", "\n".join(group))]
+        words = [QUOTING.sub("", word) for word in re.split(r"[^A-Za-z0-9_./'\"\\-]+", "\n".join(group))]
         pairs = 0
         for i, word in enumerate(words):
             if word != "git" and not word.endswith("/git"):
@@ -554,6 +555,16 @@ FORMS = [
     (True, f"```bash\ngit status --porcelain {P} --untracked-files=no\n```\n"),
     (True, f"```bash\ngit status --porcelain {P} --ignore-submodules=all\n```\n"),
     (True, f"```bash\necho git status --porcelain {P}\n```\n"),
+    (True, "```bash\nif [ -z \"$(git status --porcelain)\" ]; then true; fi\n```\n"),
+    (True, "```bash\nout=$(git status)\n```\n"),
+    (True, "```bash\n(git status)\n```\n"),
+    (True, "```bash\ntrue;git status\n```\n"),
+    (True, "```bash\ntrue&&git status\n```\n"),
+    (True, "```bash\ngit status|cat\n```\n"),
+    (True, "```bash\ngit status>out\n```\n"),
+    (True, "```bash\n{ git status; }\n```\n"),
+    (True, "```bash\n!git status\n```\n"),
+    (True, "Run git status, then commit.\n"),
     (True, f"```bash\ngit status --porcelain {P}\r-- sub\n```\n"),
     (True, "- `git status --short --branch` lists a changed file.\n"),
     (True, "Confirm `git status` shows only guard changes.\n"),
