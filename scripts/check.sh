@@ -419,17 +419,18 @@ import re
 import sys
 
 # No shell or Markdown parsing: one written shape passes, and everything else
-# fails. The check splits the file into units: a line, joined to the next while
-# it ends in a backslash or holds a code span still open (an odd number of
-# single backticks so far), up to a blank line. It splits each unit into words
-# at every character but a letter, digit, _ . / - quote or backslash, so shell
-# operators such as $( ; && | > end a word, then takes the quotes and
-# backslashes out of each word, along with trailing dots and a trailing 's,
-# and finds every word git (or a path ending in /git or /git.exe) followed,
-# before the next such word, by a word status. Whatever stands between them,
-# global options or not, each such pair is a git status, and it passes only
-# as an accepted command: a unit of one line that holds git status followed directly by long
-# options separated by blanks, each on the ALLOWED list below, with exactly one
+# fails. The check splits each line into words at every character but a
+# letter, digit, _ . / - quote or backslash, so shell operators such as
+# $( ; && | > end a word, and compares each word with its quotes, backslashes,
+# trailing dots and a trailing 's taken out, ignoring case. Every word git (or
+# a path ending in /git or /git.exe) followed by a word status, before the next
+# such word, is a git status: on the same line, on the next line (a soft line
+# break in prose), or on a further line that a backslash at a line end or a
+# code span still open (an odd number of single backticks since the last blank
+# line) joins on. Whatever stands between them, global options or not, it
+# passes only as an accepted command: git status on one line that nothing
+# joins to the line before, followed directly by long options separated by
+# blanks, each on the ALLOWED list below, with exactly one
 # --untracked-files=<mode> and exactly one --ignore-submodules=<mode> among
 # them. None on that list takes a separate value, so none can swallow the
 # option after it, and a second mode cannot undo the first. A whole line leaves
@@ -453,27 +454,13 @@ TAIL = "; a git setting could hide a change from it"
 
 def is_git(word):
     """Whether word, its quotes, backslashes and trailing dots taken out, is git or a path to it."""
-    return re.fullmatch(r"(?:.*/)?git(?:\.exe)?", QUOTING.sub("", word).rstrip(".")) is not None
+    return re.fullmatch(r"(?:.*/)?git(?:\.exe)?", QUOTING.sub("", word).rstrip(".").lower()) is not None
 
 
 def is_status(word):
     """Whether word, its quotes, backslashes, trailing dots and a trailing 's taken out, is status."""
-    return re.fullmatch(r"status(?:'s)?", re.sub(r"[\"\\]", "", word).rstrip(".")) is not None or \
-        QUOTING.sub("", word).rstrip(".") == "status"
-
-
-def units(text):
-    """Yield (first line number, lines) for each unit of text."""
-    lines = text.split("\n")
-    i = 0
-    while i < len(lines):
-        first, group, ticks = i, [lines[i]], FENCE.sub("", lines[i]).count("`")
-        while (group[-1].rstrip().endswith("\\") or ticks % 2) and i + 1 < len(lines) and lines[i + 1].strip():
-            i += 1
-            group.append(lines[i])
-            ticks += FENCE.sub("", lines[i]).count("`")
-        yield first + 1, group
-        i += 1
+    return re.fullmatch(r"status(?:'s)?", re.sub(r"[\"\\]", "", word).rstrip(".").lower()) is not None or \
+        QUOTING.sub("", word).rstrip(".").lower() == "status"
 
 
 def check(text):
@@ -482,26 +469,43 @@ def check(text):
     count = 0
     for word in re.finditer(r"(?:" + CONTINUED.pattern + r"|[^\s`])+", text):
         bare = QUOTING.sub("", CONTINUED.sub("", word.group(0)))
-        if bare in ("git", "status") and bare not in word.group(0):
+        if bare.lower() in ("git", "status") and bare.lower() not in word.group(0).lower():
             count += 1
             errors.append((text.count("\n", 0, word.start()) + 1, "in a word that reads " + bare
                            + " only once its quotes, backslashes or line end are taken out" + TAIL))
-    for number, group in units(text):
-        words = [word for word in re.split(r"[^A-Za-z0-9_./'\"\\-]+", "\n".join(group)) if word]
-        pairs = 0
-        for i, word in enumerate(words):
-            if not is_git(word):
-                continue
-            for later in words[i + 1:]:
-                if is_git(later):
-                    break
-                if is_status(later):
-                    pairs += 1
-                    break
-        if not pairs:
+    lines = text.split("\n")
+    # A line that a backslash or an open code span joins onto the line before.
+    joined = set()
+    ticks = 0
+    for i, line in enumerate(lines):
+        if not line.strip():
+            ticks = 0
             continue
-        count += pairs
-        match = ACCEPTED.fullmatch(group[0]) if len(group) == 1 and pairs == 1 else None
+        if i and lines[i - 1].strip() and (lines[i - 1].rstrip().endswith("\\") or ticks % 2):
+            joined.add(i)
+        ticks += FENCE.sub("", line).count("`")
+    # Pairs: a status on the git word's line or the next one, which a soft line
+    # break joins in prose, or on a further line a backslash or code span joins.
+    words = []
+    for i, line in enumerate(lines):
+        if not line.strip():
+            words.append((i, None))
+            continue
+        words += [(i, word) for word in re.split(r"[^A-Za-z0-9_./'\"\\-]+", line) if word]
+    pairs = {}
+    for k, (i, word) in enumerate(words):
+        if word is None or not is_git(word):
+            continue
+        for j, later in words[k + 1:]:
+            if later is None or is_git(later) or (j > i + 1 and j not in joined):
+                break
+            if is_status(later):
+                pairs.setdefault(i, []).append(j)
+                break
+    for i, ends in sorted(pairs.items()):
+        number = i + 1
+        count += len(ends)
+        match = ACCEPTED.fullmatch(lines[i]) if ends == [i] and i not in joined else None
         if match is None:
             errors.append((number, "not written as git status followed directly by long options "
                            "this check lists, alone on its line" + TAIL))
@@ -578,6 +582,11 @@ FORMS = [
     (True, "```bash\n!git status\n```\n"),
     (True, "Run git status, then commit.\n"),
     (True, "Run git status.\n"),
+    (True, "Then run git\nstatus. If it lists anything, stop.\n"),
+    (True, "Then run `git\n-C x` and status.\n"),
+    (True, "```bash\nGIT status\n```\n"),
+    (True, "```bash\nGit Status --porcelain\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P}\n```\n\nRead git\nstatus. here.\n"),
     (True, "Then run git status. If it lists anything, stop.\n"),
     (True, "Read git status's output.\n"),
     (True, "```bash\ngit status.\n```\n"),

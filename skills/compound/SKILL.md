@@ -121,8 +121,8 @@ git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 're
 ```
 
 With no local `<default>` (`git show-ref` exits 1 and prints no count), nothing
-is unpushed. A fetch or a count that fails stops the run the same way,
-reporting the failure.
+is unpushed. A fetch, tree read or count that fails stops the run the same
+way, reporting the failure.
 
 ## 1. Collect lessons
 

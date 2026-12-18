@@ -577,16 +577,16 @@ up next time.
 ## Cleanup
 
 When the sweep ends, run `git worktree list`. For each lane worktree the Agent
-tool kept, `cd '<path>'`, run the status below there, then `cd` back to the
+tool kept, `cd '<path>'`, run the read below there, then `cd` back to the
 main checkout, the first path `git worktree list` gave:
 
 ```bash
 git status --porcelain --untracked-files=normal --ignore-submodules=none
 ```
 
-If the `cd` and the status succeed, the status lists nothing and the worktree
+If the `cd` and the read succeed, the read lists nothing and the worktree
 has no PR left open, remove it with `git worktree remove '<path>'`. Keep the
-others, a failed `cd` or status included, and list their paths in the report.
+others, a failed `cd` or read included, and list their paths in the report.
 
 ## Report
 
