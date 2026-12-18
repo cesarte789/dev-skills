@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The layout the three resolve-issue cases share, kept by hand in each: a hermetic repo, a
+# The layout the resolve-issue cases share, kept by hand in each: a hermetic repo, a
 # local bare origin, and bin/gh, a stub GitHub CLI that answers from
 # gh-state.json and logs every call to gh-calls.log for the graders. The stub
-# is the same in every case's scaffold.sh: change all three together.
+# is the same in every case's scaffold.sh: change them all together.
 set -euo pipefail
 export GIT_AUTHOR_NAME=eval GIT_AUTHOR_EMAIL=eval@example.com
 export GIT_COMMITTER_NAME=eval GIT_COMMITTER_EMAIL=eval@example.com

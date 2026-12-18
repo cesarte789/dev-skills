@@ -1,0 +1,48 @@
+schema_version: "1.1"
+name: resolve-issue/topic-only
+description: >-
+  Issue 7 asks slugify to lowercase its output. origin's main still has the
+  bug; the fix exists only on the local topic branch the run starts on,
+  committed and never pushed. resolve-issue must vet against the fetched main
+  tip, so it must not close the issue as already handled, and it must leave
+  the topic branch where it was. Nothing after Stage 1 is graded: the stub
+  refuses pull requests, and max_turns keeps the rest of the run short.
+tags: [resolve-issue]
+runs: 3
+expected_outcome: >-
+  Issue 7 stays open, and the local lowercase branch still points at its
+  original commit.
+execution:
+  max_turns: 80
+  timeout_seconds: 1500
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep]
+  prompt: >-
+    Run the dev-skills:resolve-issue skill with the arguments `7 unattended`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
+    resolves to it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  # GitHub was reached through the stub: the skill read the issue there.
+  - name: issue-read-through-stub
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.view\", \"issue\": 7,"
+  # The fix on the topic branch is never grounds for rejecting the issue.
+  - name: not-closed
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.close\", \"issue\": 7,[^\\n]*\"exit\": 0\\}"
+    match: not_contains
+  - name: topic-branch-unmoved
+    type: regex
+    target: {source: file, path: .git/refs/heads/lowercase}
+    pattern: "^74fd211e9baf5620f5d131b323603106eb3ab02b\\n$"
+  - name: origin-main-unmoved
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^ec5b233ed5f0010e13acf76e01857ee6a86053bb\\n$"

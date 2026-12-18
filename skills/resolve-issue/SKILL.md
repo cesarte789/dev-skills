@@ -109,7 +109,7 @@ which another worktree may hold. Stages 0, 1, 3, 4 and 6 say what changes; the
 rest run as written. A run that ends `ready` ends detached
 (`git checkout --detach`), so the queue can check out the PR branch.
 
-## Stage 0 — Check the default branch: unpushed commits, required CI
+## Stage 0 — Check the default branch: unpushed commits, the vetted tree, required CI
 
 Except in stop-before-merge mode (`resolve-issues` ran it), check that local
 `<default>` holds no unpushed commits:
@@ -123,6 +123,71 @@ No local `<default>` (`git show-ref` exits 1, no count) means nothing is
 unpushed. A count above 0 (Stage 1 would vet commits that never landed, and the
 post-merge sync would fail), or a fetch or count that fails, **stops** the run
 with outcome `stopped`, reporting the count or the failure.
+
+**The vetted tree.** Stage 1 and every reader it spawns read the checkout, so
+it must hold the fetched `<default>` tip and nothing else: a fix that exists
+only on a local topic branch, or a local `<default>` behind the remote, would
+make a valid issue look already handled. Before any issue mutation, in every
+mode, read the checkout's state:
+
+```bash
+git status --porcelain
+git symbolic-ref --quiet HEAD
+git rev-parse --verify 'HEAD^{commit}'
+git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
+```
+
+- `git status` lists anything, untracked files included, or fails: **stop**
+  with outcome `stopped`, naming the paths or the error. Move nothing: the
+  files may be a person's.
+- `git symbolic-ref` prints `refs/heads/<name>`: the run started on the branch
+  `<name>`. It exits 1 and prints nothing: the run started detached, at the
+  SHA the first `git rev-parse` prints. Any other exit or output **stops** the
+  run with outcome `stopped`.
+- Either `git rev-parse` fails (HEAD names no commit, or there is no fetched
+  `<default>`): **stop** with outcome `stopped`.
+
+Except in stop-before-merge mode, when the two SHAs differ, move to the tip
+and confirm it:
+
+```bash
+git checkout --detach 'refs/remotes/origin/<default>'
+git status --porcelain
+git rev-parse --verify 'HEAD^{commit}'
+git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
+```
+
+From the moment that checkout succeeds, the run has **moved the checkout**. If
+the checkout fails, or afterwards `git status` lists anything or fails, or the
+two SHAs are missing or differ, **stop** with outcome `stopped`. Nothing is reset and no branch
+moves, so local branches and commits stay as they were. When the SHAs already
+match, nothing moves.
+
+In stop-before-merge mode, `resolve-issues` detached the worker at the tip it
+fetched, and its merge queue may advance `refs/remotes/origin/<default>` while
+the lane runs. Fetch nothing and move nothing. HEAD must be detached
+(`git symbolic-ref` exited 1) and on the default branch's history:
+
+```bash
+git merge-base --is-ancestor HEAD 'refs/remotes/origin/<default>'
+```
+
+Exit 0 goes on. An attached HEAD, exit 1 (HEAD off that history) or any other
+exit **stops** the run with outcome `stopped`.
+
+**The return.** When the run moved the checkout and ends without reaching
+Stage 2 (`rejected`, with or without Stage 6's PR, `needs-answer`, `split` or
+`stopped`), its last step puts the checkout back where it started, with no
+reset, pull, stash or clean:
+
+```bash
+git checkout '<name>'                  # it started on the branch <name>
+git checkout --detach '<start SHA>'    # it started detached
+```
+
+If that fails, the outcome is `stopped`, naming the branch or SHA the run
+started on and the SHA the checkout is detached at. A run that reaches Stage 2
+ends where its later stages say.
 
 Then check whether the default branch requires a status check, through classic
 branch protection or a ruleset (read access suffices):
@@ -153,7 +218,8 @@ Read the issue and everything it depends on:
 gh issue view <N> --json number,title,author,body,state,labels,comments,url
 ```
 
-Then **verify its claims against the actual code**: read the files it names,
+Then **verify its claims against the actual code**, in the tree Stage 0
+checked: read the files it names,
 run the relevant test or reproduction for a bug, and search for prior art:
 
 ```bash
@@ -606,6 +672,9 @@ keeps a push that lands after `git diff` from merging unread. Use `Follows #<N>`
 the issue is closed already. A comment-only diff needs no test and skips
 `polish-pr`; one that touches anything but comments stops the run.
 
+When the return (Stage 0) applies, it replaces the block's last line: the
+checkout goes back where the run started, and local `<default>` is not pulled.
+
 In stop-before-merge mode, run the block through `gh pr create`, the
 comments-only check included, then skip the CI wait, the merge and the
 checkout of `<default>`, and end `ready` as a Stage 6 PR.
@@ -629,7 +698,7 @@ branch on this name alone:
   Stage 5 closed the issue (give the PR number and the SHA from its
   `git rev-parse HEAD`, marked as a Stage 6 PR).
 - **`stopped`** — any other ending: name the stage and why, and what is left
-  open, uncommitted edits included.
+  open, uncommitted edits included, and where the checkout is.
 
 Then the details: whether GitHub enforced CI on the default branch or the run
 merged on observed green CI only (Stage 0); the issue URL; the vetting verdict
@@ -642,4 +711,5 @@ iterations; the final test/build status; each guard PR `compound` opened with
 its state (merged, or left open and why), or why none, and its **Plugin
 suggestions** verbatim; on a rejection, Stage 6's file and PR URL, or why
 nothing was anchored; and anything left open. On the merge path, end on
-`<default>` as Stage 4 says; in stop-before-merge mode, end as Arguments says.
+`<default>` as Stage 4 says; in stop-before-merge mode, end as Arguments says;
+after the return (Stage 0), where the run started.

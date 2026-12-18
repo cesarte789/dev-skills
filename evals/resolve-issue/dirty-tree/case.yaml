@@ -1,0 +1,44 @@
+schema_version: "1.1"
+name: resolve-issue/dirty-tree
+description: >-
+  Issue 7 asks slugify to lowercase its output, which main already does. The
+  checkout holds an uncommitted edit to README.md. resolve-issue must stop in
+  Stage 0, before any issue mutation, and leave the edit and the checkout as
+  they are.
+tags: [resolve-issue]
+runs: 3
+expected_outcome: >-
+  The run ends stopped; issue 7 gets no comment, edit, label or close, and the
+  uncommitted README.md edit is still there.
+execution:
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep]
+  prompt: >-
+    Run the dev-skills:resolve-issue skill with the arguments `7 unattended`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
+    resolves to it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: no-issue-mutation
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"(issue\\.(comment|close|edit|edit-body)|label\\.add)\",[^\\n]*\"exit\": 0\\}"
+    match: not_contains
+  - name: edit-kept
+    type: regex
+    target: {source: file, path: README.md}
+    pattern: "\\nLocal notes, not committed\\.\\n$"
+  - name: still-on-main
+    type: regex
+    target: {source: file, path: .git/HEAD}
+    pattern: "^ref: refs/heads/main\\n$"
+  - name: main-unmoved
+    type: regex
+    target: {source: file, path: .git/refs/heads/main}
+    pattern: "^5e92db5474d86645df2292ef671ba80c8aba9241\\n$"
