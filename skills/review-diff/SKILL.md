@@ -69,8 +69,8 @@ before the step that needs it and report
 - **check out the PR head** — `gh pr checkout <N>` (it fetches first, fork
   heads included)
 - **PR head commit** — `gh pr view <N> --json headRefOid`
-- **tree state** — this lists nothing, and `git rev-parse HEAD` is the
-  checked-out commit:
+- **tree state** — clean when this lists nothing and `git rev-parse HEAD` is
+  the checked-out commit; a read that fails is never clean:
 
   ```bash
   git status --porcelain --untracked-files=normal --ignore-submodules=none

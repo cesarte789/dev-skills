@@ -441,7 +441,9 @@ import sys
 # no room for a pathspec or other argument to narrow it, so a git status in a
 # code span in a sentence fails: reword the sentence, or put the command on a
 # line of its own in a fence. A word that reads git or status only once its
-# quotes (bash's $'...' and $"..." included) and backslashes are taken out, or once it is joined across a backslash
+# quotes (bash's $'...' and $"..." included) and backslashes are taken out,
+# or that holds a $'...' with a backslash escape in it (which can spell any
+# word), or once it is joined across a backslash
 # at a line end, fails too. A word the shell builds by expansion is beyond this
 # check.
 OPTIONS = r"((?:[ \t]+--[a-z][a-z0-9=-]*)+)"
@@ -455,6 +457,7 @@ CONTINUED = re.compile(r"\\\n[ \t>]*")
 FENCE = re.compile(r"`{3,}")
 # bash quoting $'…' and $"…": its $ goes with the quotes.
 DOLLAR_QUOTE = re.compile(r"\$(?=['\"])")
+ESCAPE = re.compile(r"\$'[^']*\\")
 TAIL = "; a git setting could hide a change from it"
 
 
@@ -483,6 +486,11 @@ def check(text):
     count = 0
     for word in re.finditer(r"(?:" + CONTINUED.pattern + r"|[^\s`])+", text):
         bare = QUOTING.sub("", DOLLAR_QUOTE.sub("", CONTINUED.sub("", word.group(0))))
+        if ESCAPE.search(CONTINUED.sub("", word.group(0))):
+            count += 1
+            errors.append((text.count("\n", 0, word.start()) + 1, "in a word whose $'...' holds a backslash "
+                           "escape, which can spell git or status" + TAIL))
+            continue
         if bare.lower() in ("git", "status") and bare.lower() not in word.group(0).lower():
             count += 1
             errors.append((text.count("\n", 0, word.start()) + 1, "in a word that reads " + bare
@@ -605,6 +613,8 @@ FORMS = [
     (True, "Run git status, then commit.\n"),
     (True, "Run git status.\n"),
     (True, "```bash\ngit st$'a'tus\n```\n"),
+    (True, "```bash\ngit $'\\x73tatus'\n```\n"),
+    (True, "```bash\n$'\\147it' status\n```\n"),
     (True, "```bash\ngit st$\"a\"tus\n```\n"),
     (True, "```bash\ng$'i't status\n```\n"),
     (True, "```bash\ngi$'t' status --porcelain\n```\n"),

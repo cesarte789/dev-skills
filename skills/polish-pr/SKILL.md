@@ -86,7 +86,7 @@ The entries:
 - **check out the PR head** — `gh pr checkout <N>` (it fetches first, fork
   heads included)
 - **tree state** — clean when this lists no changed or untracked file and no
-  `ahead` count (no unpushed commits):
+  `ahead` count (no unpushed commits); a read that fails is never clean:
 
   ```bash
   git status --short --branch --untracked-files=normal --ignore-submodules=none
