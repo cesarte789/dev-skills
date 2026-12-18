@@ -419,63 +419,89 @@ import re
 import sys
 
 # No shell or Markdown parsing: one written shape passes, and everything else
-# fails. Every git status in the file, git's global options before status
-# included, must be an accepted command: git status followed directly by long
-# options separated by blanks, each on the ALLOWED list below, with one
-# --untracked-files=<mode> and one --ignore-submodules=<mode> among them. None
-# on that list takes a separate value, so none can swallow the option after it.
-# The command is a whole line: blanks around it only, and the line before not
-# continued onto it by a backslash, so no pathspec or other argument can narrow
-# it. A code span in a sentence gives no such edge, so a git status written in
-# one fails: reword the sentence, or put the command on a line of its own in a
-# fence. A quote before git or status still counts as git status, and a word
-# that reads git or status only once its quotes and backslashes are taken out,
-# or once it is joined across a backslash at a line end, fails too. A word the
-# shell builds by expansion is beyond this check.
-GLOBAL = r"(?:\s+(?:-[A-Za-z]\s+\S+|--[\w-]+(?:=\S+|\s+[^\s-]\S*)?))*"
-STATUS = re.compile(r"(?<![\w./-])['\"]?git['\"]?" + GLOBAL + r"\s+['\"]?status(?![\w-])")
+# fails. The check splits the file into units: a line, joined to the next while
+# it ends in a backslash or holds a code span still open (an odd number of
+# single backticks so far), up to a blank line. It splits each unit into words
+# at blanks and backticks, takes the quotes and backslashes out of each word,
+# and finds every word git (or a path ending in /git) followed, before the next
+# such word, by a word status. Whatever stands between them, global options or
+# not, each such pair is a git status, and it passes only as an accepted
+# command: a unit of one line that holds git status followed directly by long
+# options separated by blanks, each on the ALLOWED list below, with exactly one
+# --untracked-files=<mode> and exactly one --ignore-submodules=<mode> among
+# them. None on that list takes a separate value, so none can swallow the
+# option after it, and a second mode cannot undo the first. A whole line leaves
+# no room for a pathspec or other argument to narrow it, so a git status in a
+# code span in a sentence fails: reword the sentence, or put the command on a
+# line of its own in a fence. A word that reads git or status only once its
+# quotes and backslashes are taken out, or once it is joined across a backslash
+# at a line end, fails too. A word the shell builds by expansion is beyond this
+# check.
 OPTIONS = r"((?:[ \t]+--[a-z][a-z0-9=-]*)+)"
-ACCEPTED = re.compile(r"(?<!\\\n)^[ \t]*git[ \t]+status" + OPTIONS + r"[ \t]*$", re.M)
+ACCEPTED = re.compile(r"[ \t]*git[ \t]+status" + OPTIONS + r"[ \t]*")
 UNTRACKED = {"--untracked-files=" + mode for mode in ("no", "normal", "all")}
 SUBMODULES = {"--ignore-submodules=" + mode for mode in ("none", "untracked", "dirty", "all")}
 ALLOWED = UNTRACKED | SUBMODULES | {"--porcelain", "--porcelain=v1", "--porcelain=v2", "--short", "--branch",
                                     "--no-renames", "--no-ahead-behind", "--ahead-behind"}
 QUOTING = re.compile(r"[\"'\\]")
 CONTINUED = re.compile(r"\\\n[ \t>]*")
+FENCE = re.compile(r"`{3,}")
 TAIL = "; a git setting could hide a change from it"
+
+
+def units(text):
+    """Yield (first line number, lines) for each unit of text."""
+    lines = text.split("\n")
+    i = 0
+    while i < len(lines):
+        first, group, ticks = i, [lines[i]], FENCE.sub("", lines[i]).count("`")
+        while (group[-1].rstrip().endswith("\\") or ticks % 2) and i + 1 < len(lines) and lines[i + 1].strip():
+            i += 1
+            group.append(lines[i])
+            ticks += FENCE.sub("", lines[i]).count("`")
+        yield first + 1, group
+        i += 1
 
 
 def check(text):
     """Return (errors, count): a (line, reason) per fault in text, and how many git status it held to the rule."""
-    def line(position):
-        return text.count("\n", 0, position) + 1
-
-    accepted = {}
-    for match in ACCEPTED.finditer(text):
-        accepted[match.start() + len(match.group(0)) - len(match.group(0).lstrip(" \t"))] = match.group(1).split()
     errors = []
     count = 0
     for word in re.finditer(r"(?:" + CONTINUED.pattern + r"|[^\s`])+", text):
         bare = QUOTING.sub("", CONTINUED.sub("", word.group(0)))
         if bare in ("git", "status") and bare not in word.group(0):
             count += 1
-            errors.append((line(word.start()), "in a word that reads " + bare + " only once its quotes, "
-                           "backslashes or line end are taken out" + TAIL))
-    for match in STATUS.finditer(text):
-        count += 1
-        options = accepted.get(match.start())
-        if options is None:
-            errors.append((line(match.start()), "not written as git status followed directly by long options "
+            errors.append((text.count("\n", 0, word.start()) + 1, "in a word that reads " + bare
+                           + " only once its quotes, backslashes or line end are taken out" + TAIL))
+    for number, group in units(text):
+        words = [QUOTING.sub("", word) for word in re.split(r"[\s`]+", "\n".join(group))]
+        pairs = 0
+        for i, word in enumerate(words):
+            if word != "git" and not word.endswith("/git"):
+                continue
+            for later in words[i + 1:]:
+                if later == "git" or later.endswith("/git"):
+                    break
+                if later == "status":
+                    pairs += 1
+                    break
+        if not pairs:
+            continue
+        count += pairs
+        match = ACCEPTED.fullmatch(group[0]) if len(group) == 1 and pairs == 1 else None
+        if match is None:
+            errors.append((number, "not written as git status followed directly by long options "
                            "this check lists, alone on its line" + TAIL))
             continue
+        options = match.group(1).split()
         if not set(options) <= ALLOWED:
-            errors.append((line(match.start()), "with an option this check does not list" + TAIL))
+            errors.append((number, "with an option this check does not list" + TAIL))
             continue
-        missing = [name for name, modes in (("--untracked-files=<mode>", UNTRACKED),
-                                            ("--ignore-submodules=<mode>", SUBMODULES))
-                   if not modes & set(options)]
-        if missing:
-            errors.append((line(match.start()), "without " + " and ".join(missing) + TAIL))
+        wrong = [name for name, modes in (("--untracked-files=<mode>", UNTRACKED),
+                                          ("--ignore-submodules=<mode>", SUBMODULES))
+                 if sum(option in modes for option in options) != 1]
+        if wrong:
+            errors.append((number, "without exactly one " + " and exactly one ".join(wrong) + TAIL))
     return errors, count
 
 
@@ -491,6 +517,8 @@ FORMS = [
     (False, "The status read above lists nothing.\n"),
     (False, "```bash\ngit log --format='%s' -- status.md\n```\n"),
     (False, "Read `.status` from the reply.\n"),
+    (False, f"```bash\ngit fetch origin --quiet\ngit status --porcelain {P}\ngit rev-parse HEAD\n```\n"),
+    (False, f"~~~~bash\ngit status --porcelain {P}\n~~~~\n"),
     (False, "```bash\n{ git ls-files -v || echo 'git ls-files failed'; } | grep -v '^H '\n```\n"),
     (True, f"```bash\n\"git\" status --porcelain {P}\n```\n"),
     (True, "```bash\ngit status --porcelain\n```\n"),
@@ -515,7 +543,17 @@ FORMS = [
     (True, f"```bash\ngit sta''tus --porcelain {P}\n```\n"),
     (True, f"```bash\n'git' status --porcelain {P}\n```\n"),
     (True, f"```bash\ngi\\t status --porcelain {P}\n```\n"),
-    (True, f"```bash\ngit\nstatus --porcelain {P}\n```\n"),
+    (True, f"Run `git\nstatus --porcelain {P}` first.\n"),
+    (True, f"Run `git -C '<path>'\nstatus --porcelain {P}` first.\n"),
+    (True, f"```bash\ngit -p status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit -P status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit --no-pager -P status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit -C 'a b' status --porcelain {P}\n```\n"),
+    (True, f"```bash\n/usr/bin/git status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit\\\n status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P} --untracked-files=no\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P} --ignore-submodules=all\n```\n"),
+    (True, f"```bash\necho git status --porcelain {P}\n```\n"),
     (True, f"```bash\ngit status --porcelain {P}\r-- sub\n```\n"),
     (True, "- `git status --short --branch` lists a changed file.\n"),
     (True, "Confirm `git status` shows only guard changes.\n"),
