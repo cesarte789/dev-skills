@@ -441,7 +441,7 @@ import sys
 # no room for a pathspec or other argument to narrow it, so a git status in a
 # code span in a sentence fails: reword the sentence, or put the command on a
 # line of its own in a fence. A word that reads git or status only once its
-# quotes and backslashes are taken out, or once it is joined across a backslash
+# quotes (bash's $'...' and $"..." included) and backslashes are taken out, or once it is joined across a backslash
 # at a line end, fails too. A word the shell builds by expansion is beyond this
 # check.
 OPTIONS = r"((?:[ \t]+--[a-z][a-z0-9=-]*)+)"
@@ -453,6 +453,8 @@ ALLOWED = UNTRACKED | SUBMODULES | {"--porcelain", "--porcelain=v1", "--porcelai
 QUOTING = re.compile(r"[\"'\\]")
 CONTINUED = re.compile(r"\\\n[ \t>]*")
 FENCE = re.compile(r"`{3,}")
+# bash quoting $'…' and $"…": its $ goes with the quotes.
+DOLLAR_QUOTE = re.compile(r"\$(?=['\"])")
 TAIL = "; a git setting could hide a change from it"
 
 
@@ -480,7 +482,7 @@ def check(text):
     errors = []
     count = 0
     for word in re.finditer(r"(?:" + CONTINUED.pattern + r"|[^\s`])+", text):
-        bare = QUOTING.sub("", CONTINUED.sub("", word.group(0)))
+        bare = QUOTING.sub("", DOLLAR_QUOTE.sub("", CONTINUED.sub("", word.group(0))))
         if bare.lower() in ("git", "status") and bare.lower() not in word.group(0).lower():
             count += 1
             errors.append((text.count("\n", 0, word.start()) + 1, "in a word that reads " + bare
@@ -602,6 +604,10 @@ FORMS = [
     (True, "```bash\n!git status\n```\n"),
     (True, "Run git status, then commit.\n"),
     (True, "Run git status.\n"),
+    (True, "```bash\ngit st$'a'tus\n```\n"),
+    (True, "```bash\ngit st$\"a\"tus\n```\n"),
+    (True, "```bash\ng$'i't status\n```\n"),
+    (True, "```bash\ngi$'t' status --porcelain\n```\n"),
     (True, f"```bash\ngit -c x.y='\ngit status --porcelain {P}\n' status --porcelain\n```\n"),
     (True, f"```bash\ngit -C \"$(\ngit status --porcelain {P}\n)\" status\n```\n"),
     (True, f"```bash\ngit -C . $(cat <<'X'\ngit status --porcelain {P}\nX\n) status\n```\n"),
