@@ -448,10 +448,10 @@ import sys
 # no heredoc, $( ), open quote, line-end backslash, git setting or other
 # command around it can hand it more arguments, another git or a hidden
 # change. A function (git() or function git), alias or hash entry for git
-# fails anywhere. A word that reads git or status only once its quotes (bash's $'...' and $"..." included) and backslashes are taken out,
-# or that holds a $'...' with a backslash escape in it (which can spell any
-# word), or once it is joined across a backslash
-# at a line end, fails too, and so does dashed git-status in any of those
+# fails anywhere. A word that reads git or status only once its quotes
+# (bash's $'...' and $"..." included) and backslashes are taken out, or that
+# holds a $'...' with a backslash escape in it (which can spell any word), or
+# once it is joined across a backslash at a line end, fails too, and so does dashed git-status in any of those
 # forms. xargs fails wherever it stands, since it can hand git a status from
 # its input. A word the shell builds by expansion is beyond this check.
 OPTIONS = r"((?:[ \t]+--[a-z][a-z0-9=-]*)+)"
