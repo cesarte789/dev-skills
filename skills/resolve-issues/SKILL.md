@@ -382,13 +382,14 @@ gh pr close <PR> --delete-branch
 
 For a Stage 6 PR, skip steps 1, 3 and 4. The lane's `stage6: yes` is its own
 claim, so before step 2 confirm it yourself. The issue must be closed
-(`gh issue view <N> --json state --jq .state` prints `CLOSED`). The PR's
+(`gh issue view <N> --json state --jq .state` prints `CLOSED`, compared
+ignoring case). The PR's
 change must touch comments only: read
 `git diff $(git merge-base <lane sha> 'refs/remotes/origin/<default>') <lane sha>`. Anything
 else is `stopped`.
 
 1. **Still open?** Run stage 8 step 1's command and read its first line, the
-   state. If it is closed, close the PR. The issue counts as a skip (see
+   state. If it is closed, compared ignoring case, close the PR. The issue counts as a skip (see
    Counting). If the command fails or prints no state, the issue is
    `stopped`, and the PR stays open.
 2. **Rebase** the lane's commit onto the current `<default>`, on the PR's
@@ -591,7 +592,8 @@ Summarize the whole sweep:
 - Per candidate: its number, title and outcome, with URLs. The outcome is
   `resolve-issue`'s outcome name with the PR or verdict, or skipped and why.
   Name every issue the queue deferred, and every one never attempted.
-- Every issue stage 2 left out of the candidates, with the reason it gives.
+- Every issue stage 2 left out of the candidates, with the reason it gives,
+  except those skipped for `needs-answer`, which the next item lists.
 - **Waiting on an answer**, as a category of its own: the issues that ended
   `needs-answer` in this sweep, each with the URL stage 5 says to report, and
   the issues skipped at stage 2 for the `needs-answer` label, marked still
