@@ -444,8 +444,9 @@ import sys
 # quotes (bash's $'...' and $"..." included) and backslashes are taken out,
 # or that holds a $'...' with a backslash escape in it (which can spell any
 # word), or once it is joined across a backslash
-# at a line end, fails too. A word the shell builds by expansion is beyond this
-# check.
+# at a line end, fails too, and so does dashed git-status in any of those
+# forms. xargs fails wherever it stands, since it can hand git a status from
+# its input. A word the shell builds by expansion is beyond this check.
 OPTIONS = r"((?:[ \t]+--[a-z][a-z0-9=-]*)+)"
 ACCEPTED = re.compile(r"[ \t]*git[ \t]+status" + OPTIONS + r"[ \t]*")
 UNTRACKED = {"--untracked-files=" + mode for mode in ("no", "normal", "all")}
@@ -491,10 +492,15 @@ def check(text):
             errors.append((text.count("\n", 0, word.start()) + 1, "in a word whose $'...' holds a backslash "
                            "escape, which can spell git or status" + TAIL))
             continue
-        if bare.lower() in ("git", "status") and bare.lower() not in word.group(0).lower():
+        last = bare.split("/")[-1].rstrip(".").lower()
+        if last in ("git", "status", "git-status", "git-status.exe") and last not in word.group(0).lower():
             count += 1
-            errors.append((text.count("\n", 0, word.start()) + 1, "in a word that reads " + bare
+            errors.append((text.count("\n", 0, word.start()) + 1, "in a word that reads " + last
                            + " only once its quotes, backslashes or line end are taken out" + TAIL))
+        elif re.fullmatch(r"xargs(?:\.exe)?", last):
+            count += 1
+            errors.append((text.count("\n", 0, word.start()) + 1, "in xargs, which can hand git a status read "
+                           "from its input" + TAIL))
     lines = text.split("\n")
     # A line that a backslash or an open code span joins onto the line before:
     # a git status there is not alone on its line.
@@ -657,6 +663,14 @@ FORMS = [
     (True, f"```bash\ngit status --porcelain {P}\r-- sub\n```\n"),
     (True, "- `git status --short --branch` lists a changed file.\n"),
     (True, "Confirm `git status` shows only guard changes.\n"),
+    (True, "```bash\n/usr/lib/git-core/git\\-status --porcelain\n```\n"),
+    (True, "```bash\n/usr/lib/git-core/git-\\status --porcelain\n```\n"),
+    (True, "```bash\n\"$(git --exec-path)\"/git\\-status --porcelain\n```\n"),
+    (True, "```bash\ngit-stat\\us\n```\n"),
+    (True, "```bash\ngi\\t-status\n```\n"),
+    (True, "```bash\ngit-'status' --short\n```\n"),
+    (True, "```bash\nprintf '%s\\n' status | xargs git\n```\n"),
+    (True, "```bash\necho status --porcelain | /usr/bin/xargs git\n```\n"),
 ]
 failed = False
 for number, (fails, form) in enumerate(FORMS, 1):
