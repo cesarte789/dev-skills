@@ -178,7 +178,13 @@ exit **stops** the run with outcome `stopped`.
 **The return.** When the run moved the checkout and ends without reaching
 Stage 2 (`rejected`, with or without Stage 6's PR, `needs-answer`, `split` or
 `stopped`), its last step puts the checkout back where it started, with no
-reset, pull, stash or clean:
+reset, pull, stash or clean. First run
+`git status --porcelain --untracked-files=no`: if it lists a changed tracked
+file or fails, check nothing out, since a checkout would carry those changes
+onto the branch the run started on; the outcome is then `stopped`, naming the
+paths or the error, the SHA the checkout is detached at, and where the run
+started. Untracked files, such as a test run's caches, stay where they are
+either way. Otherwise:
 
 ```bash
 git checkout '<name>'                  # it started on the branch <name>
@@ -672,8 +678,12 @@ keeps a push that lands after `git diff` from merging unread. Use `Follows #<N>`
 the issue is closed already. A comment-only diff needs no test and skips
 `polish-pr`; one that touches anything but comments stops the run.
 
-When the return (Stage 0) applies, it replaces the block's last line: the
-checkout goes back where the run started, and local `<default>` is not pulled.
+When the return (Stage 0) applies, run `git checkout --detach` right before
+the merge, and name the PR in it (`gh pr merge <PR> …`, the number from the URL
+`gh pr create` printed): run on the PR's branch, `gh pr merge --delete-branch`
+switches to `<default>` and pulls it, and with HEAD detached it cannot find the
+PR by itself. The return then replaces the block's last line: the checkout goes
+back where the run started, and local `<default>` is not pulled.
 
 In stop-before-merge mode, run the block through `gh pr create`, the
 comments-only check included, then skip the CI wait, the merge and the
