@@ -472,12 +472,14 @@ ESCAPE = re.compile(r"\$'[^']*\\")
 TAIL = "; a git setting could hide a change from it"
 FENCE_LINE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 HTML_OPEN = re.compile(r" {0,3}<(!--|!\[CDATA\[|pre|script|style|textarea|[A-Za-z/!?])", re.I)
-FENCE_LINE_DEEP = re.compile(r"[ \t]*(`{3,}|~{3,})(.*)")
-HTML_OPEN_DEEP = re.compile(r"[ \t]*<(!--|!\[CDATA\[|pre|script|style|textarea|[A-Za-z/!?])", re.I)
+# At any indent, and after list markers or quote marks on the same line.
+DEEP = r"(?:[ \t]*(?:[-*+>]|[0-9]+[.)])(?=[ \t]|$))*[ \t]*"
+FENCE_LINE_DEEP = re.compile(DEEP + r"(`{3,}|~{3,})(.*)")
+HTML_OPEN_DEEP = re.compile(DEEP + r"<(!--|!\[CDATA\[|pre|script|style|textarea|[A-Za-z/!?])", re.I)
 HTML_END = {"!--": "-->", "![cdata[": "]]>", "?": "?>", "!": ">", "pre": "</pre>", "script": "</script>",
             "style": "</style>", "textarea": "</textarea>"}
 OPENER = re.compile(r" {0,3}`{3,}(?:bash|sh)?[ \t]*")
-OPENER_DEEP = re.compile(r"[ \t]*`{3,}(?:bash|sh)?[ \t]*")
+OPENER_DEEP = re.compile(DEEP + r"`{3,}(?:bash|sh)?[ \t]*")
 # An earlier line in the fence: a comment, or git commands joined by &&, each
 # with plain arguments (no braces or globs, which the shell expands into
 # other words) and balanced single quotes.
@@ -574,6 +576,7 @@ def check(text):
         kept = set(accepted)
         fence = None
         html = None
+        nested = False
         for i, line in enumerate(lines):
             # An HTML block outside a fence (<pre>, <!--, any line starting with
             # a tag) holds raw text, so a backtick line in it opens no fence. Its
@@ -589,14 +592,19 @@ def check(text):
             if html is not None:
                 # A <pre>, <!-- or other kind with an end marker can start
                 # inside a block that ends at a blank line, and then holds
-                # on to its own marker.
+                # on to its own marker; past that marker the outer block
+                # still runs to a blank line.
                 inner = html_open.match(line)
                 if not html and inner and HTML_END.get(inner.group(1).lower()):
                     html = HTML_END[inner.group(1).lower()]
+                    nested = True
                     if html in line.lower()[line.index("<") + 2:]:
                         html = ""
-                elif (html and html in line.lower()) or (not html and not line.strip()):
+                elif html and html in line.lower():
+                    html = "" if nested else None
+                elif not html and not line.strip():
                     html = None
+                    nested = False
                 kept.discard(i)
                 continue
             mark = fence_line.fullmatch(line)
@@ -841,6 +849,12 @@ FORMS = [
     (True, f"1. Run:\n\n    ~~~bash\n    sh -c \"$(sed '1d;$d' <<'X'\n   ```\n   git status --porcelain {P}\n   ```\n    X\n    ) --untracked-files=no\"\n    ~~~\n"),
     (True, f"- Run:\n\n    ````bash\n    sh -c \"$(sed '1d;$d' <<'X'\n   ```\n   git status --porcelain {P}\n   ```\n    X\n    ) --untracked-files=no\"\n    ````\n"),
     (True, f"- Run:\n\n    <pre>\n   ```bash\n   git status --porcelain {P}\n   ```\n    </pre>\n"),
+    (True, f"- ```bash\n  git config core.excludesFile /tmp/all\n  ```bash\n  git status --porcelain {P}\n  ```\n"),
+    (True, f"1. ```bash\n   git config alias.x y\n   ```sh\n   git status --porcelain {P}\n   ```\n"),
+    (True, f"- <pre>\n  ```bash\n  git status --porcelain {P}\n  ```\n"),
+    (True, f"<div>\n<!X\n>\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"<div>\n<!-- a\n-->\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"> ```bash\n> git config alias.x y\n> ```bash\n> git status --porcelain {P}\n> ```\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
