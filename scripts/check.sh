@@ -440,10 +440,13 @@ import sys
 # option after it, and a second mode cannot undo the first. A whole line leaves
 # no room for a pathspec or other argument to narrow it, so a git status in a
 # code span in a sentence fails: reword the sentence, or put the command on a
-# line of its own in a ``` fence (bash, sh or no language) whose earlier lines
-# are each a comment, another accepted line or a plain command, so no heredoc,
-# $( ), open quote or line-end backslash around it can hand it more arguments;
-# a function or alias named git fails anywhere. A word that reads git or status only once its
+# line of its own in a ``` fence labelled bash, sh or nothing (fences read as
+# Markdown reads them, so one inside a tilde fence, a longer fence or an
+# indented block is not a fence of its own) whose earlier lines are each a
+# comment, another accepted line or git commands joined by && with plain
+# arguments, so no heredoc, $( ), open quote, line-end backslash or other
+# command around it can hand it more arguments or another git. A function
+# (git() or function git), alias or hash entry for git fails anywhere. A word that reads git or status only once its
 # quotes (bash's $'...' and $"..." included) and backslashes are taken out,
 # or that holds a $'...' with a backslash escape in it (which can spell any
 # word), or once it is joined across a backslash
@@ -463,10 +466,15 @@ FENCE = re.compile(r"`{3,}")
 DOLLAR_QUOTE = re.compile(r"\$(?=['\"])")
 ESCAPE = re.compile(r"\$'[^']*\\")
 TAIL = "; a git setting could hide a change from it"
-OPENER = re.compile(r"[ \t]*`{3,}(?:bash|sh)?[ \t]*")
-PLAIN = re.compile(r"[ \t]*(?:#.*|[A-Za-z0-9_ \t./'=:<>^{}@,&-]*)")
-SHADOW = re.compile(r"(?i)\b(?:function[ \t]+|alias[ \t]+(?:-[a-z]+[ \t]+)*)[\"'\\]*(?:[^\s/]*/)*git\b|"
-                    r"\bgit[ \t]*\(")
+FENCE_LINE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
+OPENER = re.compile(r" {0,3}`{3,}(?:bash|sh)?[ \t]*")
+# An earlier line in the fence: a comment, or git commands joined by &&, each
+# with plain arguments and balanced single quotes.
+COMMENT = re.compile(r"[ \t]*#.*")
+EARLIER = re.compile(r"[A-Za-z0-9_ \t./'=:<>^{}@,&-]*")
+GIT_STEP = re.compile(r"[ \t]*git[ \t]+(?:[^'<&]|<(?![<(])|'[^']*')*")
+SHADOW = re.compile(r"(?i)\bfunction[ \t]+[\"'\\]*(?:[^\s/]*/)*git\b|\bgit[ \t]*\([ \t]*\)|"
+                    r"\balias\b[^\n]*?(?<![A-Za-z0-9_.-])[\"'\\]*git[\"'\\]*=|\bhash\b[^\n]*\bgit\b")
 
 
 def is_git(word):
@@ -536,14 +544,25 @@ def check(text):
     # stays accepted only inside a bash or sh fence whose earlier lines are
     # each a comment, another accepted line, or a plain command with no
     # heredoc, $( ), unbalanced quote or line-end backslash.
-    opener = None
+    # Fences as Markdown reads them: an opener of three or more backticks or
+    # tildes, indented at most three spaces, holds every line up to a closer of
+    # the same character, at least as long, with nothing after it. A line in a
+    # tilde fence, an indented block or a longer fence's body is not in a
+    # fence of its own here.
+    fence = None
     for i, line in enumerate(lines):
-        if FENCE.match(line.strip()):
-            opener = None if opener is not None else (i if OPENER.fullmatch(line) else -1)
+        mark = FENCE_LINE.fullmatch(line)
+        if fence is None and mark:
+            fence = (i, mark.group(1), OPENER.fullmatch(line) is not None)
             continue
-        if i in accepted and (opener is None or opener < 0 or not all(
-                k in accepted or PLAIN.fullmatch(lines[k]) and "<<" not in lines[k]
-                and lines[k].count("'") % 2 == 0 for k in range(opener + 1, i))):
+        if fence is not None and mark and not mark.group(2).strip() and mark.group(1)[0] == fence[1][0] \
+                and len(mark.group(1)) >= len(fence[1]):
+            fence = None
+            continue
+        if i in accepted and (fence is None or not fence[2] or not all(
+                k in accepted or COMMENT.fullmatch(lines[k]) or EARLIER.fullmatch(lines[k]) and all(
+                    GIT_STEP.fullmatch(step) for step in lines[k].split("&&"))
+                for k in range(fence[0] + 1, i))):
             accepted.discard(i)
     for m in SHADOW.finditer(text):
         count += 1
@@ -715,6 +734,18 @@ FORMS = [
     (True, f"```bash\neval \"$(echo \"\ngit status --porcelain {P}\n\") -- sub\"\n```\n"),
     (True, f"```bash\necho 'x\ngit status --porcelain {P}\n```\n"),
     (False, f"```bash\n# read the tree\ngit checkout --detach 'refs/remotes/origin/<default>'\ngit status --porcelain {P}\ngit rev-parse --verify 'HEAD^{{commit}}'\n```\n"),
+    (True, f"~~~bash\nsh -c \"$(sed '1d;$d' <<'X'\n```\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n~~~\n"),
+    (True, f"    sh -c \"$(sed '1d;$d' <<'X'\n    ```\n    git status --porcelain {P}\n    ```\n    X\n    ) --untracked-files=no\"\n"),
+    (True, f"````bash\nsh -c \"$(sed '1d;$d' <<'X'\n```\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n````\n"),
+    (False, "Git (the CLI) is required; see git(1).\n"),
+    (True, "```bash\ngit () { :; }\n```\n"),
+    (True, f"```bash\ngit checkout x <<'X'\ngit status --porcelain {P}\nX\n```\n"),
+    (True, "```bash\nalias -- git=echo\n```\n"),
+    (True, "```bash\nalias g=x git=echo\n```\n"),
+    (True, "```bash\nhash -p /tmp/x git\n```\n"),
+    (True, f"```bash\nexport PATH=/tmp/x:$PATH\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch && PATH=/tmp/x && git checkout x\ngit status --porcelain {P}\n```\n"),
+    (False, f"  ```bash\n  git fetch origin --quiet && git checkout -b docs/x 'refs/remotes/origin/<default>'\n  # verify\n  git status --short {P}\n  ```\n"),
 ]
 failed = False
 for number, (fails, form) in enumerate(FORMS, 1):
