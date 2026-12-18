@@ -142,6 +142,12 @@ skip and name in the report:
   `resolve-issue` run posted questions only a person can answer. A maintainer
   removes the label once the answers are in. Skip it, so the questions are
   never posted twice, and list it in the report as still waiting.
+- **Left for a person** — labelled `removal-proposal`: a proposal to delete a
+  whole feature, which `simplify-loop` stops on and leaves open for a person
+  to decide. A sweep never deletes a feature on its own. Leave the issue's
+  labels and state as they are. A maintainer who wants the removal built
+  removes the label, and the next sweep picks the issue up; `resolve-issue`
+  run on its number directly is unaffected.
 
 Order what is left **oldest first** (ascending number). That is the candidate
 list; the sweep works down it within the `<max-issues>` cap (see Counting), so
@@ -254,12 +260,12 @@ once.
 Whenever a slot is free, give it to the oldest pending issue that can start,
 whatever its lane. An issue can start when it is first in its lane, or when the
 issue before it in its lane has reached an outcome: merged by the queue,
-`rejected`, `split`, `needs-answer`, or skipped because it was already closed. Each issue keeps
+`rejected`, `split`, `needs-answer`, or skipped at its start (stage 8 step 1). Each issue keeps
 its slot until then; Counting says which outcomes free it.
 
 **Starting an issue.**
 
-1. Confirm it is still open, as stage 8 step 1 does. A closed issue is a skip.
+1. Check it as stage 8 step 1 does, and skip it where that step skips.
 2. Spawn a lane subagent in the background with worktree isolation, and give
    it this contract with its slots filled in:
 
@@ -380,7 +386,7 @@ change must touch comments only: read
 `git diff $(git merge-base <lane sha> 'refs/remotes/origin/<default>') <lane sha>`. Anything
 else is `stopped`.
 
-1. **Still open?** Confirm the issue is still open (stage 8 step 1). If it is
+1. **Still open?** Read the issue's state as stage 8 step 1 does. If it is
    closed, close the PR. The issue counts as a skip (see Counting).
 2. **Rebase** the lane's commit onto the current `<default>`, on the PR's
    local branch. Lane worktrees share branches with the main checkout, and a
@@ -463,6 +469,7 @@ can both start and get a free slot. A pending issue blocked only by the cap
 counts as unable to start. From then on, lane mode is over: no lane starts
 again, and the queue takes no new PRs. Run the deferred issues, and every
 pending issue not yet started, one at a time:
+- each checked first as stage 8 step 1 says, and skipped where it skips;
 - through `resolve-issue` with `unattended` and without `stop-before-merge`,
   so each one merges itself;
 - from the main checkout, as stage 8 does.
@@ -512,15 +519,20 @@ Without lanes, walk the candidate list in order until it is exhausted or
 worktrees and no queue: each `resolve-issue` run merges its own PR. For each
 candidate:
 
-1. **Confirm it is still open.** An earlier resolution in this same run may have
-   closed it — one PR can close several issues, and a rejection can close a
-   duplicate:
+1. **Confirm it is still open and not left for a person.** An earlier
+   resolution in this same run may have closed it — one PR can close several
+   issues, and a rejection can close a duplicate — and a person may have
+   labelled it since the snapshot:
 
    ```bash
-   gh issue view <N> --json state --jq .state
+   gh issue view <N> --json state,labels --jq '.state, .labels[].name'
    ```
 
-   If it is no longer `OPEN`, skip it and move on.
+   The first line is the state, and each further line a label. Skip the issue
+   and move on when the state is not `OPEN`, when a label is
+   `removal-proposal` (stage 2 says why), or when the command fails or prints
+   no state, naming the failure: an issue whose labels cannot be read is never
+   started.
 
 2. **Run the `resolve-issue` skill** on its number, followed by `unattended`.
    It vets the issue against the
