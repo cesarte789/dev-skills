@@ -558,38 +558,47 @@ def check(text):
     # the same character, at least as long, with nothing after it. A line in a
     # tilde fence, an indented block or a longer fence's body is not in a
     # fence of its own here.
-    fence = None
-    html = None
-    for i, line in enumerate(lines):
-        # An HTML block outside a fence (<pre>, <!--, any line starting with
-        # a tag) holds raw text, so a backtick line in it opens no fence. Its
-        # end is read as Markdown reads it, or later where unsure: the
-        # closing tag or --> for those kinds, else a blank line.
-        if fence is None and html is None and HTML_OPEN.match(line):
-            html = HTML_END.get(HTML_OPEN.match(line).group(1).lower(), "")
-            if html and html in line.lower()[line.index("<") + 2:]:
-                html = None
-            if i in accepted:
-                accepted.discard(i)
-            continue
-        if html is not None:
-            if (html and html in line.lower()) or (not html and not line.strip()):
-                html = None
-            accepted.discard(i)
-            continue
-        mark = FENCE_LINE.fullmatch(line)
-        if fence is None and mark:
-            fence = (i, mark.group(1), OPENER.fullmatch(line) is not None)
-            continue
-        if fence is not None and mark and not mark.group(2).strip() and mark.group(1)[0] == fence[1][0] \
-                and len(mark.group(1)) >= len(fence[1]):
-            fence = None
-            continue
-        if i in accepted and (fence is None or not fence[2] or not all(
-                k in accepted or COMMENT.fullmatch(lines[k]) or EARLIER.fullmatch(lines[k]) and all(
-                    GIT_STEP.fullmatch(step) for step in lines[k].split("&&"))
-                for k in range(fence[0] + 1, i))):
-            accepted.discard(i)
+    # Where an HTML block starts is not always clear, so the fences are read
+    # twice, once taking each line that starts with a tag as one and once
+    # taking none as one, and a line stays accepted only when both readings
+    # keep it.
+    def keep(aware):
+        kept = set(accepted)
+        fence = None
+        html = None
+        for i, line in enumerate(lines):
+            # An HTML block outside a fence (<pre>, <!--, any line starting with
+            # a tag) holds raw text, so a backtick line in it opens no fence. Its
+            # end is read as Markdown reads it, or later where unsure: the
+            # closing tag or --> for those kinds, else a blank line.
+            if aware and fence is None and html is None and HTML_OPEN.match(line):
+                html = HTML_END.get(HTML_OPEN.match(line).group(1).lower(), "")
+                if html and html in line.lower()[line.index("<") + 2:]:
+                    html = None
+                if i in accepted:
+                    kept.discard(i)
+                continue
+            if html is not None:
+                if (html and html in line.lower()) or (not html and not line.strip()):
+                    html = None
+                kept.discard(i)
+                continue
+            mark = FENCE_LINE.fullmatch(line)
+            if fence is None and mark:
+                fence = (i, mark.group(1), OPENER.fullmatch(line) is not None)
+                continue
+            if fence is not None and mark and not mark.group(2).strip() and mark.group(1)[0] == fence[1][0] \
+                    and len(mark.group(1)) >= len(fence[1]):
+                fence = None
+                continue
+            if i in kept and (fence is None or not fence[2] or not all(
+                    k in accepted or COMMENT.fullmatch(lines[k]) or EARLIER.fullmatch(lines[k]) and all(
+                        GIT_STEP.fullmatch(step) for step in lines[k].split("&&"))
+                    for k in range(fence[0] + 1, i))):
+                kept.discard(i)
+        return kept
+
+    accepted = keep(True) & keep(False)
     for m in SHADOW.finditer(text):
         count += 1
         errors.append((text.count("\n", 0, m.start()) + 1, "in a function or alias named git, which can "
@@ -804,6 +813,8 @@ FORMS = [
     (True, f"<details>\n<pre>\n```bash\ngit status --porcelain {P}\n```\n</pre>\n</details>\n"),
     (True, f"<!--\n```bash\ngit status --porcelain {P}\n```\n-->\n"),
     (False, f"<!-- repo-conventions -->\n\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"<x\n````bash\nsh -c \"$(cat <<'X'\n\n```\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n````\n"),
+    (True, f"A line.\n<default> is the branch\n````bash\nsh -c \"$(cat <<'X'\n\n```\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n````\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
