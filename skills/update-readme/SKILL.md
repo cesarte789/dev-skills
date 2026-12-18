@@ -34,7 +34,7 @@ description: >-
 > unprefixed.
 
 > ⚠️ A new docs PR is **merged to the default branch** without a human
-> reviewing it. On a default branch that requires no status check, the green CI
+> reviewing it. On a default branch that requires no CI check, the green CI
 > `polish-pr` observed is the only guard on that merge.
 
 > `<default>` below is the repo's default branch, whatever its name. Resolve it
@@ -86,11 +86,17 @@ it is.
 Every change goes through a PR, and the docs are judged against the code on the
 branch the PR will merge into. If you are on a feature branch whose work
 changed behavior, stay on it: step 4 updates the docs in place there.
-Otherwise run `git fetch origin --quiet`, then stop and report
-`stopped: unsaved local work`, with what you found, when either holds:
+Otherwise run `git fetch origin --quiet`, then read the tree:
 
-- `git status --short --branch` lists a changed or untracked file or an
-  `ahead` count: changed files would ride along into a PR that merges unread;
+```bash
+git status --short --branch --untracked-files=normal --ignore-submodules=none
+```
+
+Stop and report `stopped: unsaved local work`, with what you found, when
+either holds:
+
+- that read lists a changed or untracked file or an `ahead` count: changed
+  files would ride along into a PR that merges unread;
 - the unpushed-commit count below is above 0: those commits would
   block the sync to `<default>` after the merge, whichever branch the run
   started on.
@@ -100,8 +106,8 @@ git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 're
 ```
 
 With no local `<default>` (`git show-ref` exits 1 and prints no count), nothing
-is unpushed. A fetch or a count that fails stops the run the same way,
-reporting the failure.
+is unpushed. A fetch, tree read or count that fails stops the run the same
+way, reporting the failure.
 
 Otherwise branch off `<default>` under a name no earlier run used (a run left
 open keeps its branch):

@@ -36,7 +36,7 @@ description: >-
 
 > ⚠️ Each guard PR is **merged to the default branch** without a human
 > reviewing it, one that adds a line to the instructions file included. On a
-> default branch that requires no status check, the green CI `polish-pr`
+> default branch that requires no CI check, the green CI `polish-pr`
 > observed is the only guard on that merge.
 
 > `<default>` below is the repo's default branch, whatever its name. Resolve it
@@ -102,11 +102,17 @@ A caller may also pass a findings digest from the review it just ran.
 ## 0. Check the local state
 
 The guard PR merges unread, so nothing local may ride along. Note the branch
-the run starts on. Run `git fetch origin --quiet`, then stop and report
-`stopped: unsaved local work`, with what you found, when either holds:
+the run starts on. Run `git fetch origin --quiet`, then read the tree:
 
-- `git status --short --branch` lists a changed or untracked file or an
-  `ahead` count: changed files would ride along into the guard PR;
+```bash
+git status --short --branch --untracked-files=normal --ignore-submodules=none
+```
+
+Stop and report `stopped: unsaved local work`, with what you found, when
+either holds:
+
+- that read lists a changed or untracked file or an `ahead` count: changed
+  files would ride along into the guard PR;
 - the unpushed-commit count below is above 0: those commits would
   block the sync to `<default>` after the merge.
 
@@ -115,8 +121,8 @@ git show-ref --verify --quiet 'refs/heads/<default>' && git rev-list --count 're
 ```
 
 With no local `<default>` (`git show-ref` exits 1 and prints no count), nothing
-is unpushed. A fetch or a count that fails stops the run the same way,
-reporting the failure.
+is unpushed. A fetch, tree read or count that fails stops the run the same
+way, reporting the failure.
 
 ## 1. Collect lessons
 
@@ -191,7 +197,12 @@ Then prune: delete any instructions-file line a new check now enforces.
 ## 3. Ship
 
 All guards go in one PR, separate from the PR they came from. Run the checks
-the repo conventions require, and confirm `git status` shows only guard changes:
+the repo conventions require. Then run step 0's tree read again, after those
+checks, and confirm its fresh output shows only guard changes, so a file the
+checks wrote is never committed; a failed read stops the run as it does in
+step 0. When it lists any other file, stop and report
+`stopped: unsaved local work`, naming those paths: commit nothing, open no PR,
+and leave the files and the step 2 branch as they are. Otherwise:
 
 ```bash
 git add -A && git commit -F - <<'MSG'
@@ -207,8 +218,9 @@ End the commit message with the Co-Authored-By trailer used in this repo. Open
 the PR as a draft: step 4 polishes it. No lesson worth a guard means no PR: say
 so. When the only guards are suggested rules for a repo with no instructions
 file, there is nothing to commit either: open no PR, and give the rules in the
-report. A run that opens no PR returns to the branch step 0 noted and deletes
-the branch step 2 created.
+report. A run that opens no PR for one of these two reasons returns to the
+branch step 0 noted and deletes the branch step 2 created; the stop above on
+a non-guard file does neither.
 
 ## 4. Polish and merge
 

@@ -49,7 +49,7 @@ to `<default>` at a time.
 > ⚠️ This runs unattended and both **merges to the default branch** and **closes
 > issues** on its own. No human vets each issue or reviews each PR before it
 > lands. Use it only where that is acceptable (low-stakes work, or a default
-> branch protected by required CI). On a default branch that requires no status
+> branch protected by required CI). On a default branch that requires no CI
 > check, only `resolve-issue`'s own CI waits guard each merge, and GitHub will
 > not stop a merge that skips them.
 
@@ -72,15 +72,16 @@ sweep resolves. Default **5**. This is the safety stop on a sweep that merges to
 Check the tree once, before anything else, in both modes:
 
 ```bash
-git status --porcelain
+git status --porcelain --untracked-files=normal --ignore-submodules=none
 ```
 
-If it lists anything, **stop the sweep** and report the paths it listed. Every
-issue's `polish-pr` needs a clean tree in this checkout, and stops on a file
-that is not its PR's, so a sweep on a dirty checkout would strand one draft PR
-per run. Read and change no issue first, and leave the checkout as it is: no
-checkout, no pull. The report for this ending holds the paths and nothing
-else of the Report section, which describes a sweep that started.
+If it lists anything or fails, **stop the sweep** and report the paths it
+listed or the error. Every issue's `polish-pr` needs a clean tree in this
+checkout, and stops on a file that is not its PR's, so a sweep on a dirty
+checkout would strand one draft PR per run. Read and change no issue first, and
+leave the checkout as it is: no checkout, no pull. The report for this ending
+holds the paths or the error and nothing else of the Report section, which
+describes a sweep that started.
 
 Then check that local `<default>` holds no unpushed commits:
 
@@ -577,9 +578,18 @@ up next time.
 ## Cleanup
 
 When the sweep ends, run `git worktree list`. For each lane worktree the Agent
-tool kept, check `git -C '<path>' status --porcelain`. If it is clean and has no
-PR left open, remove it with `git worktree remove '<path>'`. Keep the others,
-and list their paths in the report.
+tool kept, `cd '<path>'`, run the read below there, then `cd` back to the
+main checkout, the first path `git worktree list` gave:
+
+```bash
+git status --porcelain --untracked-files=normal --ignore-submodules=none
+```
+
+If the `cd` and the read succeed, the read lists nothing and the worktree
+has no PR left open, remove it with `git worktree remove '<path>'`. Keep the
+others, a failed `cd` or read included, and list their paths in the report. If
+the `cd` back to the main checkout fails, stop the cleanup there: remove
+nothing more, and list every worktree not yet removed.
 
 ## Report
 

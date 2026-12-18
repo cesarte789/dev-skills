@@ -83,7 +83,7 @@ that would grow the system is first weighed on its permanent cost (Stage 1c).
 > PR recording it, rewrites a rough issue in place, answers an open question on
 > a `strong` recommendation without the author, and merges `compound`'s guard
 > PRs unread. Use it where that is acceptable (low-stakes work, or a default
-> branch protected by required CI). Where the default branch requires no status
+> branch protected by required CI). Where the default branch requires no CI
 > check (a private repo on GitHub Free cannot require one), the skill's own CI
 > waits are the only guard on a merge, and GitHub will not stop one that skips
 > them. Either way, the skill cannot tell whether the checks run real tests.
@@ -140,7 +140,7 @@ git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
 { git ls-files -v || echo 'git ls-files failed'; } | grep -v '^H '
 ```
 
-- `git status` lists anything, untracked files included, or fails: **stop**
+- the first command lists anything, untracked files included, or fails: **stop**
   with outcome `stopped`, naming the paths or the error. Move nothing: the
   files may be a person's, and an untracked file Stage 1 would read is not on
   the tip either. A repo that leaves test caches unignored stops here after an
@@ -152,12 +152,12 @@ git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
   run with outcome `stopped`.
 - Either `git rev-parse` fails (HEAD names no commit, or there is no fetched
   `<default>`): **stop** with outcome `stopped`.
-- The last command prints `git ls-files failed`, or a line whose tag (its
-  first character) is a lower-case letter (assume-unchanged), or `S`
+- The last command prints `git ls-files failed`, or a line whose tag, its
+  first character, is a lower-case letter (assume-unchanged), or `S`
   (skip-worktree) for a file that exists in the tree: **stop** with outcome
   `stopped`, naming the files. It prints only lines not tagged `H`, a plain
   tracked file, so no output is the usual answer.
-  `git status` hides edits to such a file, so the tree may differ from what it
+  A tree read hides edits to such a file, so the tree may differ from what it
   reports. A skip-worktree file absent from the tree, as sparse checkout
   leaves one, is fine.
 
@@ -189,8 +189,8 @@ git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
 ```
 
 From the moment that checkout succeeds, the run has **moved the checkout**. If
-the checkout fails, or afterwards `git status` lists anything or fails, or the
-two SHAs are missing or differ, **stop** with outcome `stopped`. A submodule
+the checkout fails, or afterwards the second command lists anything or fails,
+or the two SHAs are missing or differ, **stop** with outcome `stopped`. A submodule
 whose recorded commit differs at the tip stops the run here too: the move
 leaves submodule work trees as they were, so the tree no longer matches the
 tip. Nothing is reset and no branch
@@ -212,9 +212,13 @@ exit **stops** the run with outcome `stopped`.
 **The return.** When the run moved the checkout and ends without reaching
 Stage 2 (`rejected`, with or without Stage 6's PR, `needs-answer`, `split` or
 `stopped`), its last step puts the checkout back where it started, with no
-reset, pull, stash or clean. First run
-`git status --porcelain --untracked-files=no --ignore-submodules=all`: if it
-lists a changed tracked file or fails, check nothing out, since a checkout
+reset, pull, stash or clean. First run:
+
+```bash
+git status --porcelain --untracked-files=no --ignore-submodules=all
+```
+
+If it lists a changed tracked file or fails, check nothing out, since a checkout
 would carry those changes onto the branch the run started on; the outcome is then `stopped`, naming the
 paths or the error, where the checkout is (the branch it is on, or the SHA it
 is detached at), and where the run started. Untracked files stay where they
@@ -231,7 +235,7 @@ If that fails, the outcome is `stopped`, naming the branch or SHA the run
 started on and where the checkout is. A run that reaches Stage 2
 ends where its later stages say.
 
-Then check whether the default branch requires a status check, through classic
+Then check whether the default branch requires a CI check, through classic
 branch protection or a ruleset (read access suffices):
 
 ```bash
@@ -617,14 +621,14 @@ merges, or leaves open and says why, its own guard PRs: never polish or merge on
 own result changes no outcome. Afterwards, read the tree it left:
 
 ```bash
-git status --porcelain
+git status --porcelain --untracked-files=normal --ignore-submodules=none
 ```
 
 - **Nothing listed**: return to `<default>`
   (`git checkout '<default>' && git pull --ff-only`), which also leaves a clean
   guard branch `compound` stayed on, and end on `<default>` synced to the last
   merge.
-- **Anything listed, or a status that fails**: discard nothing. A file in the
+- **Anything listed, or a read that fails**: discard nothing. A file in the
   tree may be a person's or another process's, whenever it appeared, and
   `compound` may have stopped before it wrote anything. Run no reset, clean,
   stash, checkout or pull. The outcome is `stopped`, naming the paths or the
@@ -689,7 +693,8 @@ condition that would flip it, if any; never what the code does.
 ```bash
 git fetch origin --quiet && git checkout -b docs/<short-slug> 'refs/remotes/origin/<default>'
 # add the comment(s)
-git status --short   # verify: only the files you meant to annotate
+# verify: only the files you meant to annotate; a failed read stops the run
+git status --short --untracked-files=normal --ignore-submodules=none
 git diff             # verify: comments only
 git add -A && git commit -F - <<'MSG'
 docs: <what the comment records>
@@ -764,7 +769,7 @@ the sub-issues if it split); each open question Stage 1d settled (by the user,
 or on a recommendation with its evidence) or left open, and any `needs-answer`
 label added, removed or failing to remove; Stage 1c's verdict and comment URL,
 or why it was skipped, and what a *narrow it* verdict cut; the PR URL and polish
-iterations; the final test/build status; each guard PR `compound` opened with
+iterations; the final test/build result; each guard PR `compound` opened with
 its state (merged, or left open and why), or why none, and its **Plugin
 suggestions** verbatim; on a rejection, Stage 6's file and PR URL, or why
 nothing was anchored; and anything left open. On the merge path, end on

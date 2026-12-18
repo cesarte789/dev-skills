@@ -33,7 +33,7 @@ builds on a strictly simpler tree.
 > vets each idea or reviews each PR before it lands. Use it only on a
 > repo/branch where that is acceptable (e.g. low-stakes cleanup, or a protected
 > default branch with required CI gating the merge). On a default branch that
-> requires no status check, only `resolve-issue`'s own CI waits guard each
+> requires no CI check, only `resolve-issue`'s own CI waits guard each
 > merge, and GitHub will not stop a merge that skips them. If you want to review
 > before merge, use `propose-and-ship` with kind `simplification` instead — it
 > ships *to* a PR and stops.
