@@ -429,7 +429,7 @@ import sys
 # line end with indentation, never a blank line; after "case" comes a blank, a
 # line end, the end of the text or one of . , ; : ). Every other spelling
 # fails. The check does not tell which backtick opens a code span. It counts
-# the word wherever no upper-case letter touches it, so an escape (\bOPEN,
+# the word wherever no ASCII upper-case letter touches it, so an escape (\bOPEN,
 # \tMERGED) or a joined name (MERGED_AT, IS_OPEN) counts too; only a longer upper-case
 # word (REOPENED) is another word. A lower-case or title-case state is beyond
 # this check, and it passes untouched.
@@ -482,6 +482,8 @@ FORMS = [
     (True, "`OPEN`,\u00a0compared ignoring case\n"),
     (True, "`OPEN`, compared\fignoring case\n"),
     (True, "the issue is OPENed.\n"),
+    (True, "`OPEN`,compared ignoring case\n"),
+    (True, "`OPEN`, comparedignoring case\n"),
     (True, "isOPENstate\n"),
     (False, "REOPEN and PRECLOSED are other words.\n"),
     (False, "`OPEN`, compared ignoring case\tthen go on\n"),
