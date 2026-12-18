@@ -111,7 +111,7 @@ git status --short --branch --untracked-files=normal --ignore-submodules=none
 Stop and report `stopped: unsaved local work`, with what you found, when
 either holds:
 
-- that status lists a changed or untracked file or an `ahead` count: changed
+- that read lists a changed or untracked file or an `ahead` count: changed
   files would ride along into the guard PR;
 - the unpushed-commit count below is above 0: those commits would
   block the sync to `<default>` after the merge.

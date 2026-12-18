@@ -425,7 +425,10 @@ import sys
 # trailing dots and a trailing 's taken out, ignoring case. Every word git (or
 # a path ending in it after / or \, with .exe, .cmd or .bat or without)
 # followed by a word status, anywhere later in the file before the next such
-# word, is a git status. Reading no line
+# word, is a git status, and so is git's dashed form git-status, with or
+# without a path before it. A line already accepted below neither ends a git
+# word's reach nor answers it, so one placed inside another command's quote,
+# $( ) or heredoc hides nothing. Reading no line
 # breaks, quotes, fences or indentation, it cannot be cut short by any of them;
 # prose that names git and later says status with no other git between fails
 # too, so say "read" or "check" there. Whatever stands between the two words,
@@ -460,6 +463,12 @@ def is_git(word):
             or re.fullmatch(r"(?:.*/)?git(?:\.exe)?", QUOTING.sub("", word).rstrip(".").lower()) is not None)
 
 
+def is_dashed(word):
+    """Whether word is git's dashed form of status, git-status, with or without a path or .exe before it."""
+    last = re.split(r"[/\\]", word.rstrip("."))[-1]
+    return re.fullmatch(r"git-status(?:\.exe)?", QUOTING.sub("", last).rstrip(".").lower()) is not None
+
+
 def is_status(word):
     """Whether word, its quotes, backslashes, trailing dots and a trailing 's taken out, is status."""
     return re.fullmatch(r"status(?:'s)?", re.sub(r"[\"\\]", "", word).rstrip(".").lower()) is not None or \
@@ -492,20 +501,30 @@ def check(text):
     # the file, unless another git word comes first.
     words = [(i, word) for i, line in enumerate(lines)
              for word in re.split(r"[^A-Za-z0-9_./'\"\\-]+", line) if word]
+    # An accepted line neither ends another git word's reach nor answers it, so
+    # one placed inside an outer command's quote, $( ) or heredoc hides nothing.
+    accepted = {i for i, line in enumerate(lines) if i not in joined and ACCEPTED.fullmatch(line)}
     pairs = {}
     for k, (i, word) in enumerate(words):
-        if not is_git(word):
+        if is_dashed(word):
+            pairs.setdefault(i, []).append(None)
+            continue
+        if not is_git(word) or i in accepted:
             continue
         for j, later in words[k + 1:]:
-            if is_git(later):
+            if j in accepted:
+                continue
+            if is_git(later) or is_dashed(later):
                 break
             if is_status(later):
                 pairs.setdefault(i, []).append(j)
                 break
+    for i in accepted:
+        pairs.setdefault(i, []).append(i)
     for i, ends in sorted(pairs.items()):
         number = i + 1
         count += len(ends)
-        match = ACCEPTED.fullmatch(lines[i]) if ends == [i] and i not in joined else None
+        match = ACCEPTED.fullmatch(lines[i]) if ends == [i] and i in accepted else None
         if match is None:
             errors.append((number, "not written as git status followed directly by long options "
                            "this check lists, alone on its line" + TAIL))
@@ -583,6 +602,12 @@ FORMS = [
     (True, "```bash\n!git status\n```\n"),
     (True, "Run git status, then commit.\n"),
     (True, "Run git status.\n"),
+    (True, f"```bash\ngit -c x.y='\ngit status --porcelain {P}\n' status --porcelain\n```\n"),
+    (True, f"```bash\ngit -C \"$(\ngit status --porcelain {P}\n)\" status\n```\n"),
+    (True, f"```bash\ngit -C . $(cat <<'X'\ngit status --porcelain {P}\nX\n) status\n```\n"),
+    (True, "```bash\n/usr/lib/git-core/git-status --porcelain\n```\n"),
+    (True, "```bash\n\"$(git --exec-path)/git-status\"\n```\n"),
+    (True, "```bash\ngit-status\n```\n"),
     (True, "```powershell\n'C:\\Program Files\\Git\\bin\\git.exe' status\n```\n"),
     (True, "```powershell\n& \"C:\\Git\\bin\\git.exe\" status --porcelain\n```\n"),
     (True, "```bat\ngit.cmd status\n```\n"),
