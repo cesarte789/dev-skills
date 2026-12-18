@@ -79,7 +79,8 @@ Run these stages in order. Capture the issue and PR numbers as you go.
    - If it files nothing: **stop the loop**. Report and exit. When it named no
      settling issues, the codebase is clean for now. Otherwise what is left is
      already proposed or turned down: say so, and list the open ones as work
-     `resolve-issue` or `resolve-issues` can pick up.
+     `resolve-issue` can pick up, and `resolve-issues` too unless its
+     stage 2 skips them.
    - Otherwise capture the issue number, and read the labels of the issue it
      filed, with a REST call that works wherever `gh` does:
 

@@ -142,6 +142,13 @@ skip and name in the report:
   `resolve-issue` run posted questions only a person can answer. A maintainer
   removes the label once the answers are in. Skip it, so the questions are
   never posted twice, and list it in the report as still waiting.
+- **Left for a person** — labelled `removal-proposal` (compared ignoring
+  case, as GitHub compares label names): a proposal to delete a
+  whole feature, which `simplify-loop` stops on and leaves open for a person
+  to decide. A sweep never deletes a feature on its own. Leave the issue's
+  labels and state as they are. A maintainer who wants the removal built
+  removes the label, and the next sweep picks the issue up; `resolve-issue`
+  run on its number directly is unaffected.
 
 Order what is left **oldest first** (ascending number). That is the candidate
 list; the sweep works down it within the `<max-issues>` cap (see Counting), so
@@ -254,12 +261,13 @@ once.
 Whenever a slot is free, give it to the oldest pending issue that can start,
 whatever its lane. An issue can start when it is first in its lane, or when the
 issue before it in its lane has reached an outcome: merged by the queue,
-`rejected`, `split`, `needs-answer`, or skipped because it was already closed. Each issue keeps
+`rejected`, `split`, `needs-answer`, or a skip (stage 8 step 1, or stage 6
+step 1 for an issue closed while its PR was queued). Each issue keeps
 its slot until then; Counting says which outcomes free it.
 
 **Starting an issue.**
 
-1. Confirm it is still open, as stage 8 step 1 does. A closed issue is a skip.
+1. Check it as stage 8 step 1 does, and skip it where that step skips.
 2. Spawn a lane subagent in the background with worktree isolation, and give
    it this contract with its slots filled in:
 
@@ -375,13 +383,16 @@ gh pr close <PR> --delete-branch
 
 For a Stage 6 PR, skip steps 1, 3 and 4. The lane's `stage6: yes` is its own
 claim, so before step 2 confirm it yourself. The issue must be closed
-(`gh issue view <N> --json state --jq .state` prints `CLOSED`). The PR's
+(`gh issue view <N> --json state --jq .state` prints `CLOSED`, compared
+ignoring case). The PR's
 change must touch comments only: read
 `git diff $(git merge-base <lane sha> 'refs/remotes/origin/<default>') <lane sha>`. Anything
 else is `stopped`.
 
-1. **Still open?** Confirm the issue is still open (stage 8 step 1). If it is
-   closed, close the PR. The issue counts as a skip (see Counting).
+1. **Still open?** Run stage 8 step 1's command and read its first line, the
+   state. If it is closed, compared ignoring case, close the PR. The issue counts as a skip (see
+   Counting). If the command fails or prints no state, the issue is
+   `stopped`, and the PR stays open.
 2. **Rebase** the lane's commit onto the current `<default>`, on the PR's
    local branch. Lane worktrees share branches with the main checkout, and a
    stale local branch would make the later `polish-pr` checkout fail:
@@ -463,6 +474,7 @@ can both start and get a free slot. A pending issue blocked only by the cap
 counts as unable to start. From then on, lane mode is over: no lane starts
 again, and the queue takes no new PRs. Run the deferred issues, and every
 pending issue not yet started, one at a time:
+- each checked first as stage 8 step 1 says, and skipped where it skips;
 - through `resolve-issue` with `unattended` and without `stop-before-merge`,
   so each one merges itself;
 - from the main checkout, as stage 8 does.
@@ -512,15 +524,21 @@ Without lanes, walk the candidate list in order until it is exhausted or
 worktrees and no queue: each `resolve-issue` run merges its own PR. For each
 candidate:
 
-1. **Confirm it is still open.** An earlier resolution in this same run may have
-   closed it — one PR can close several issues, and a rejection can close a
-   duplicate:
+1. **Confirm it is still open and not left for a person.** An earlier
+   resolution in this same run may have closed it — one PR can close several
+   issues, and a rejection can close a duplicate — and a person may have
+   labelled it since the snapshot:
 
    ```bash
-   gh issue view <N> --json state --jq .state
+   gh issue view <N> --json state,labels --jq '.state, .labels[].name'
    ```
 
-   If it is no longer `OPEN`, skip it and move on.
+   The first line is the state, and each further line a label. Skip the issue
+   and move on when the state is not `OPEN`, compared ignoring case (a REST
+   stand-in prints `open`), when a label is
+   `removal-proposal` (stage 2 says why and how it is compared), or when the command fails or prints
+   no state, naming the failure: an issue whose labels cannot be read is never
+   started.
 
 2. **Run the `resolve-issue` skill** on its number, followed by `unattended`.
    It vets the issue against the
@@ -575,6 +593,8 @@ Summarize the whole sweep:
 - Per candidate: its number, title and outcome, with URLs. The outcome is
   `resolve-issue`'s outcome name with the PR or verdict, or skipped and why.
   Name every issue the queue deferred, and every one never attempted.
+- Every issue stage 2 left out of the candidates, with the reason it gives,
+  except those skipped for `needs-answer`, which the next item lists.
 - **Waiting on an answer**, as a category of its own: the issues that ended
   `needs-answer` in this sweep, each with the URL stage 5 says to report, and
   the issues skipped at stage 2 for the `needs-answer` label, marked still
