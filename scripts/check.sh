@@ -408,6 +408,137 @@ if not failed:
 sys.exit(1 if failed else 0)
 PY
 
+# A skill that reads git status to decide whether a tree is clean must see the
+# whole tree. Git settings can hide a change from a plain git status:
+# status.showUntrackedFiles=no hides untracked files, and submodule.<name>.ignore
+# (set by a file the repo commits) hides a submodule change. So every git status
+# in a skill names both modes itself, which overrides either setting.
+python3 - <<'PY'
+import glob
+import re
+import sys
+
+# No shell or Markdown parsing: one written shape passes, and everything else
+# fails. Every git status in the file, git's global options before status
+# included, must be an accepted command: git status followed directly by long
+# options separated by blanks, each on the ALLOWED list below, with one
+# --untracked-files=<mode> and one --ignore-submodules=<mode> among them. None
+# on that list takes a separate value, so none can swallow the option after it.
+# The command is a whole line: blanks around it only, and the line before not
+# continued onto it by a backslash, so no pathspec or other argument can narrow
+# it. A code span in a sentence gives no such edge, so a git status written in
+# one fails: reword the sentence, or put the command on a line of its own in a
+# fence. A quote before git or status still counts as git status, and a word
+# that reads git or status only once its quotes and backslashes are taken out,
+# or once it is joined across a backslash at a line end, fails too. A word the
+# shell builds by expansion is beyond this check.
+GLOBAL = r"(?:\s+(?:-[A-Za-z]\s+\S+|--[\w-]+(?:=\S+|\s+[^\s-]\S*)?))*"
+STATUS = re.compile(r"(?<![\w./-])['\"]?git['\"]?" + GLOBAL + r"\s+['\"]?status(?![\w-])")
+OPTIONS = r"((?:[ \t]+--[a-z][a-z0-9=-]*)+)"
+ACCEPTED = re.compile(r"(?<!\\\n)^[ \t]*git[ \t]+status" + OPTIONS + r"[ \t]*$", re.M)
+UNTRACKED = {"--untracked-files=" + mode for mode in ("no", "normal", "all")}
+SUBMODULES = {"--ignore-submodules=" + mode for mode in ("none", "untracked", "dirty", "all")}
+ALLOWED = UNTRACKED | SUBMODULES | {"--porcelain", "--porcelain=v1", "--porcelain=v2", "--short", "--branch",
+                                    "--no-renames", "--no-ahead-behind", "--ahead-behind"}
+QUOTING = re.compile(r"[\"'\\]")
+CONTINUED = re.compile(r"\\\n[ \t>]*")
+TAIL = "; a git setting could hide a change from it"
+
+
+def check(text):
+    """Return (errors, count): a (line, reason) per fault in text, and how many git status it held to the rule."""
+    def line(position):
+        return text.count("\n", 0, position) + 1
+
+    accepted = {}
+    for match in ACCEPTED.finditer(text):
+        accepted[match.start() + len(match.group(0)) - len(match.group(0).lstrip(" \t"))] = match.group(1).split()
+    errors = []
+    count = 0
+    for word in re.finditer(r"(?:" + CONTINUED.pattern + r"|[^\s`])+", text):
+        bare = QUOTING.sub("", CONTINUED.sub("", word.group(0)))
+        if bare in ("git", "status") and bare not in word.group(0):
+            count += 1
+            errors.append((line(word.start()), "in a word that reads " + bare + " only once its quotes, "
+                           "backslashes or line end are taken out" + TAIL))
+    for match in STATUS.finditer(text):
+        count += 1
+        options = accepted.get(match.start())
+        if options is None:
+            errors.append((line(match.start()), "not written as git status followed directly by long options "
+                           "this check lists, alone on its line" + TAIL))
+            continue
+        if not set(options) <= ALLOWED:
+            errors.append((line(match.start()), "with an option this check does not list" + TAIL))
+            continue
+        missing = [name for name, modes in (("--untracked-files=<mode>", UNTRACKED),
+                                            ("--ignore-submodules=<mode>", SUBMODULES))
+                   if not modes & set(options)]
+        if missing:
+            errors.append((line(match.start()), "without " + " and ".join(missing) + TAIL))
+    return errors, count
+
+
+# The forms this check must fail (True) or pass (False), so an edit to it
+# cannot reopen one unseen. P stands for the two pinned modes.
+P = "--untracked-files=normal --ignore-submodules=none"
+FORMS = [
+    (False, f"```bash\ngit status --porcelain {P}\n```\n"),
+    (False, "```bash\ngit status --porcelain --untracked-files=no --ignore-submodules=all\n```\n"),
+    (False, f"    git status --short --branch {P}\n"),
+    (False, f"- **tree state**: clean when this lists nothing:\n\n  ```bash\n  git status --short {P}\n  ```\n"),
+    (False, "Check that the tree is clean, then commit.\n"),
+    (False, "The status read above lists nothing.\n"),
+    (False, "```bash\ngit log --format='%s' -- status.md\n```\n"),
+    (False, "Read `.status` from the reply.\n"),
+    (False, "```bash\n{ git ls-files -v || echo 'git ls-files failed'; } | grep -v '^H '\n```\n"),
+    (True, f"```bash\n\"git\" status --porcelain {P}\n```\n"),
+    (True, "```bash\ngit status --porcelain\n```\n"),
+    (True, "```bash\ngit status\n```\n"),
+    (True, "Run `git status` first.\n"),
+    (True, f"Run `git status --porcelain {P}` first.\n"),
+    (True, "```bash\ngit status --porcelain --untracked-files=normal\n```\n"),
+    (True, "```bash\ngit status --porcelain --ignore-submodules=none\n```\n"),
+    (True, "```bash\ngit status --porcelain --untracked-files --ignore-submodules=none\n```\n"),
+    (True, "```bash\ngit status --porcelain -uno --ignore-submodules=none\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P} -- sub\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P}   # verify\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P} && git diff\n```\n"),
+    (True, f"```bash\ngit -C sub status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit --no-pager status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit -c status.showUntrackedFiles=no status --porcelain {P}\n```\n"),
+    (True, f"```bash\ncd sub; git status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit status \\\n  --porcelain {P}\n```\n"),
+    (True, f"```bash\necho \\\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit sta\\\ntus --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit 'status' --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit sta''tus --porcelain {P}\n```\n"),
+    (True, f"```bash\n'git' status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngi\\t status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit\nstatus --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P}\r-- sub\n```\n"),
+    (True, "- `git status --short --branch` lists a changed file.\n"),
+    (True, "Confirm `git status` shows only guard changes.\n"),
+]
+failed = False
+for number, (fails, form) in enumerate(FORMS, 1):
+    if bool(check(form)[0]) != fails:
+        print(f"error: the git status check {'passes' if fails else 'fails'} form {number} of its own "
+              f"fixed set, which it must {'fail' if fails else 'pass'}: {form!r}", file=sys.stderr)
+        failed = True
+
+checked = 0
+for path in sorted(glob.glob("skills/*/SKILL.md")):
+    errors, count = check(open(path, encoding="utf-8", newline="").read().replace("\r\n", "\n"))
+    checked += count
+    for line, why in errors:
+        print(f"error: {path}:{line}: git status {why}", file=sys.stderr)
+        failed = True
+if not failed:
+    print(f"every git status names its untracked and submodule modes, at {checked} git status")
+sys.exit(1 if failed else 0)
+PY
+
 # gh's --json prints an issue state, OPEN or CLOSED, in upper case, and the
 # REST call a skill falls back to prints the same state in lower case. So a
 # skill that compares one must ignore case, and every OPEN or CLOSED in a skill

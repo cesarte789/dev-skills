@@ -85,8 +85,14 @@ The entries:
   branch's PR, override loaded or not; its `number` is `<N>` from then on.
 - **check out the PR head** — `gh pr checkout <N>` (it fetches first, fork
   heads included)
-- **tree state** — clean when `git status --short --branch` lists no changed
-  or untracked file and no `ahead` count (no unpushed commits). `review-diff`'s
+- **tree state** — clean when this lists no changed or untracked file and no
+  `ahead` count (no unpushed commits):
+
+  ```bash
+  git status --short --branch --untracked-files=normal --ignore-submodules=none
+  ```
+
+  `review-diff`'s
   entry of this name asks only for a clean tree at the checked-out commit, so
   an override entry serving both skills reports unpushed commits too.
 - **working trees** — `git worktree list --porcelain`: the path on each

@@ -72,7 +72,7 @@ sweep resolves. Default **5**. This is the safety stop on a sweep that merges to
 Check the tree once, before anything else, in both modes:
 
 ```bash
-git status --porcelain
+git status --porcelain --untracked-files=normal --ignore-submodules=none
 ```
 
 If it lists anything, **stop the sweep** and report the paths it listed. Every
@@ -577,8 +577,14 @@ up next time.
 ## Cleanup
 
 When the sweep ends, run `git worktree list`. For each lane worktree the Agent
-tool kept, check `git -C '<path>' status --porcelain`. If it is clean and has no
-PR left open, remove it with `git worktree remove '<path>'`. Keep the others,
+tool kept, read its status from inside it (`cd '<path>'` first, then back to
+the main checkout):
+
+```bash
+git status --porcelain --untracked-files=normal --ignore-submodules=none
+```
+
+If it lists nothing and the worktree has no PR left open, remove it with `git worktree remove '<path>'`. Keep the others,
 and list their paths in the report.
 
 ## Report

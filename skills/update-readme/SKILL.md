@@ -86,11 +86,17 @@ it is.
 Every change goes through a PR, and the docs are judged against the code on the
 branch the PR will merge into. If you are on a feature branch whose work
 changed behavior, stay on it: step 4 updates the docs in place there.
-Otherwise run `git fetch origin --quiet`, then stop and report
-`stopped: unsaved local work`, with what you found, when either holds:
+Otherwise run `git fetch origin --quiet`, then read the tree:
 
-- `git status --short --branch` lists a changed or untracked file or an
-  `ahead` count: changed files would ride along into a PR that merges unread;
+```bash
+git status --short --branch --untracked-files=normal --ignore-submodules=none
+```
+
+Stop and report `stopped: unsaved local work`, with what you found, when
+either holds:
+
+- that status lists a changed or untracked file or an `ahead` count: changed
+  files would ride along into a PR that merges unread;
 - the unpushed-commit count below is above 0: those commits would
   block the sync to `<default>` after the merge, whichever branch the run
   started on.

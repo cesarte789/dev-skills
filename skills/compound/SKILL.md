@@ -102,11 +102,17 @@ A caller may also pass a findings digest from the review it just ran.
 ## 0. Check the local state
 
 The guard PR merges unread, so nothing local may ride along. Note the branch
-the run starts on. Run `git fetch origin --quiet`, then stop and report
-`stopped: unsaved local work`, with what you found, when either holds:
+the run starts on. Run `git fetch origin --quiet`, then read the tree:
 
-- `git status --short --branch` lists a changed or untracked file or an
-  `ahead` count: changed files would ride along into the guard PR;
+```bash
+git status --short --branch --untracked-files=normal --ignore-submodules=none
+```
+
+Stop and report `stopped: unsaved local work`, with what you found, when
+either holds:
+
+- that status lists a changed or untracked file or an `ahead` count: changed
+  files would ride along into the guard PR;
 - the unpushed-commit count below is above 0: those commits would
   block the sync to `<default>` after the merge.
 
@@ -191,7 +197,7 @@ Then prune: delete any instructions-file line a new check now enforces.
 ## 3. Ship
 
 All guards go in one PR, separate from the PR they came from. Run the checks
-the repo conventions require, and confirm `git status` shows only guard changes:
+the repo conventions require, and confirm step 0's status command shows only guard changes:
 
 ```bash
 git add -A && git commit -F - <<'MSG'

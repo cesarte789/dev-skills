@@ -69,8 +69,12 @@ before the step that needs it and report
 - **check out the PR head** — `gh pr checkout <N>` (it fetches first, fork
   heads included)
 - **PR head commit** — `gh pr view <N> --json headRefOid`
-- **tree state** — `git status` is clean and `git rev-parse HEAD` is the
-  checked-out commit
+- **tree state** — this lists nothing, and `git rev-parse HEAD` is the
+  checked-out commit:
+
+  ```bash
+  git status --porcelain --untracked-files=normal --ignore-submodules=none
+  ```
 - **PR diff** — `gh pr diff <N>`
 - **PR intent** — `gh pr view <N> --json title,body`
 - **read the issue** — `gh issue view <M>`; the PR body links it, e.g.
