@@ -486,21 +486,24 @@ def check(text):
     errors = []
     count = 0
     for word in re.finditer(r"(?:" + CONTINUED.pattern + r"|[^\s`])+", text):
-        bare = QUOTING.sub("", DOLLAR_QUOTE.sub("", CONTINUED.sub("", word.group(0))))
-        if ESCAPE.search(CONTINUED.sub("", word.group(0))):
+        joined = CONTINUED.sub("", word.group(0))
+        line = text.count("\n", 0, word.start()) + 1
+        if ESCAPE.search(joined):
             count += 1
-            errors.append((text.count("\n", 0, word.start()) + 1, "in a word whose $'...' holds a backslash "
-                           "escape, which can spell git or status" + TAIL))
+            errors.append((line, "in a word whose $'...' holds a backslash escape, which can spell git or "
+                           "status" + TAIL))
             continue
-        last = bare.split("/")[-1].rstrip(".").lower()
-        if last in ("git", "status", "git-status", "git-status.exe") and last not in word.group(0).lower():
-            count += 1
-            errors.append((text.count("\n", 0, word.start()) + 1, "in a word that reads " + last
-                           + " only once its quotes, backslashes or line end are taken out" + TAIL))
-        elif re.fullmatch(r"xargs(?:\.exe)?", last):
-            count += 1
-            errors.append((text.count("\n", 0, word.start()) + 1, "in xargs, which can hand git a status read "
-                           "from its input" + TAIL))
+        # Shell punctuation attached to a word ((, ;, &&, =) splits it, as in the pairing below.
+        for piece in re.split(r"[^A-Za-z0-9_./'\"\\$-]+", joined):
+            last = QUOTING.sub("", DOLLAR_QUOTE.sub("", piece)).split("/")[-1].rstrip(".").lower()
+            if last in ("git", "status", "git-status", "git-status.exe") and (
+                    last not in piece.lower() or piece not in word.group(0)):
+                count += 1
+                errors.append((line, "in a word that reads " + last
+                               + " only once its quotes, backslashes or line end are taken out" + TAIL))
+            elif re.fullmatch(r"xargs(?:\.exe)?", last):
+                count += 1
+                errors.append((line, "in xargs, which can hand git a status read from its input" + TAIL))
     lines = text.split("\n")
     # A line that a backslash or an open code span joins onto the line before:
     # a git status there is not alone on its line.
@@ -671,6 +674,11 @@ FORMS = [
     (True, "```bash\ngit-'status' --short\n```\n"),
     (True, "```bash\nprintf '%s\\n' status | xargs git\n```\n"),
     (True, "```bash\necho status --porcelain | /usr/bin/xargs git\n```\n"),
+    (True, "```bash\n(g$'i't status)\n```\n"),
+    (True, "```bash\ntrue;g$'i't status\n```\n"),
+    (True, "```bash\ntrue&&g$\"i\"t status --porcelain\n```\n"),
+    (True, "```bash\ngit -c alias.x=st$'a'tus x\n```\n"),
+    (True, "```bash\ntrue|xargs git\n```\n"),
 ]
 failed = False
 for number, (fails, form) in enumerate(FORMS, 1):
