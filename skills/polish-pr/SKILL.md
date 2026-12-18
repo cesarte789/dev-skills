@@ -207,7 +207,10 @@ belong to the PR, then **commit the round** (when there are uncommitted
 changes) and **push** them first — reviewers
 read the PR's diff, so work that is not pushed escapes review. If anything does
 not belong, stop and report it: the loop needs a clean tree, and foreign work
-must never be committed just to reach the done condition.
+must never be committed just to reach the done condition. A **tree state**
+read that fails, here or at the done condition, stops the run at once with
+`polish-pr stopped: tree state failed: <the error>`, so it never spins to the
+cap.
 
 ## The loop
 
