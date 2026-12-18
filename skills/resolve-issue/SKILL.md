@@ -127,14 +127,18 @@ with outcome `stopped`, reporting the count or the failure.
 **The vetted tree.** Stage 1 and every reader it spawns read the checkout, so
 it must hold the fetched `<default>` tip and nothing else: a fix that exists
 only on a local topic branch, or a local `<default>` behind the remote, would
-make a valid issue look already handled. Before any issue mutation, in every
-mode, read the checkout's state:
+make a valid issue look already handled. Run every command of this check, and
+of the return below, from the checkout's top level (`git rev-parse
+--show-toplevel`): run from a subdirectory, `git ls-files` and `git ls-tree`
+see only that subdirectory. Before any issue mutation, in every mode, read the
+checkout's state:
 
 ```bash
 git status --porcelain --untracked-files=normal --ignore-submodules=none
 git symbolic-ref --quiet HEAD
 git rev-parse --verify 'HEAD^{commit}'
 git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
+git ls-files -v
 ```
 
 - `git status` lists anything, untracked files included, or fails: **stop**
@@ -164,9 +168,10 @@ git ls-files -z --others --ignored --exclude-standard
 git ls-tree -r -z --name-only 'refs/remotes/origin/<default>'
 ```
 
-If either fails, or a path the first prints equals one the second prints, or
-lies in a directory the second prints as a file, or is itself a directory
-above one the second prints, **stop** with outcome `stopped`, naming the paths:
+If either fails, or two paths, one from each, are equal, or one followed by `/`
+starts the other (an ignored file `d` where the tip tracks `d/x`, or an ignored
+`d/x` where the tip tracks a file `d`), **stop** with outcome `stopped`, naming
+the paths:
 git overwrites an ignored file without warning, and the return would then
 remove it. Otherwise, move to the tip and confirm it:
 
