@@ -481,6 +481,13 @@ FORMS = [
     (True, "`OPEN`,\n\ncompared ignoring case\n"),
     (True, "`OPEN`,\u00a0compared ignoring case\n"),
     (True, "`OPEN`, compared\fignoring case\n"),
+    (True, "the issue is OPENed.\n"),
+    (True, "isOPENstate\n"),
+    (False, "REOPEN and PRECLOSED are other words.\n"),
+    (False, "`OPEN`, compared ignoring case\tthen go on\n"),
+    (False, "`CLOSED`, compared ignoring case.\n"),
+    (False, "`OPEN`, compared\n\tignoring case\n"),
+    (False, "`OPEN`, compared \t\nignoring case\n"),
 ]
 failed = False
 for number, (fails, form) in enumerate(FORMS, 1):
