@@ -142,7 +142,8 @@ skip and name in the report:
   `resolve-issue` run posted questions only a person can answer. A maintainer
   removes the label once the answers are in. Skip it, so the questions are
   never posted twice, and list it in the report as still waiting.
-- **Left for a person** — labelled `removal-proposal`: a proposal to delete a
+- **Left for a person** — labelled `removal-proposal` (compared ignoring
+  case, as GitHub compares label names): a proposal to delete a
   whole feature, which `simplify-loop` stops on and leaves open for a person
   to decide. A sweep never deletes a feature on its own. Leave the issue's
   labels and state as they are. A maintainer who wants the removal built
@@ -535,7 +536,7 @@ candidate:
    The first line is the state, and each further line a label. Skip the issue
    and move on when the state is not `OPEN`, compared ignoring case (a REST
    stand-in prints `open`), when a label is
-   `removal-proposal` (stage 2 says why), or when the command fails or prints
+   `removal-proposal` (stage 2 says why and how it is compared), or when the command fails or prints
    no state, naming the failure: an issue whose labels cannot be read is never
    started.
 
