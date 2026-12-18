@@ -586,7 +586,9 @@ git status --porcelain --untracked-files=normal --ignore-submodules=none
 
 If the `cd` and the read succeed, the read lists nothing and the worktree
 has no PR left open, remove it with `git worktree remove '<path>'`. Keep the
-others, a failed `cd` or read included, and list their paths in the report.
+others, a failed `cd` or read included, and list their paths in the report. If
+the `cd` back to the main checkout fails, stop the cleanup there: remove
+nothing more, and list every worktree not yet removed.
 
 ## Report
 
