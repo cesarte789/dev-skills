@@ -471,8 +471,9 @@ DOLLAR_QUOTE = re.compile(r"\$(?=['\"])")
 ESCAPE = re.compile(r"\$'[^']*\\")
 TAIL = "; a git setting could hide a change from it"
 FENCE_LINE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
-HTML_OPEN = re.compile(r" {0,3}<(!--|pre|script|style|textarea|[A-Za-z/!?])", re.I)
-HTML_END = {"!--": "-->", "pre": "</pre>", "script": "</script>", "style": "</style>", "textarea": "</textarea>"}
+HTML_OPEN = re.compile(r" {0,3}<(!--|!\[CDATA\[|pre|script|style|textarea|[A-Za-z/!?])", re.I)
+HTML_END = {"!--": "-->", "![cdata[": "]]>", "?": "?>", "!": ">", "pre": "</pre>", "script": "</script>",
+            "style": "</style>", "textarea": "</textarea>"}
 OPENER = re.compile(r" {0,3}`{3,}(?:bash|sh)?[ \t]*")
 # An earlier line in the fence: a comment, or git commands joined by &&, each
 # with plain arguments (no braces or globs, which the shell expands into
@@ -570,7 +571,7 @@ def check(text):
             # An HTML block outside a fence (<pre>, <!--, any line starting with
             # a tag) holds raw text, so a backtick line in it opens no fence. Its
             # end is read as Markdown reads it, or later where unsure: the
-            # closing tag or --> for those kinds, else a blank line.
+            # closing tag, -->, ?>, ]]> or > for those kinds, else a blank line.
             if aware and fence is None and html is None and HTML_OPEN.match(line):
                 html = HTML_END.get(HTML_OPEN.match(line).group(1).lower(), "")
                 if html and html in line.lower()[line.index("<") + 2:]:
@@ -815,6 +816,11 @@ FORMS = [
     (False, f"<!-- repo-conventions -->\n\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, f"<x\n````bash\nsh -c \"$(cat <<'X'\n\n```\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n````\n"),
     (True, f"A line.\n<default> is the branch\n````bash\nsh -c \"$(cat <<'X'\n\n```\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n````\n"),
+    (True, f"<![CDATA[\n\n```bash\ngit status --porcelain {P}\n```\n]]>\n"),
+    (True, f"<?x\n\n```bash\ngit status --porcelain {P}\n```\n?>\n"),
+    (True, f"<!X\n\n```bash\ngit status --porcelain {P}\n```\n>\n"),
+    (True, f"<b>Check</b> the tree:\n```bash\ngit update-index --assume-unchanged x\n\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"<default> is the branch\n```bash\ngit config alias.x y\n\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
