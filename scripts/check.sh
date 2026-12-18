@@ -408,6 +408,67 @@ if not failed:
 sys.exit(1 if failed else 0)
 PY
 
+# gh's --json prints an issue or pull request state in upper case, and the REST
+# call a skill falls back to prints it in lower case. So a skill that compares
+# a state must ignore case, and every OPEN, CLOSED or MERGED in a skill is
+# written in the one shape that says so.
+python3 - <<'PY'
+import glob
+import re
+import sys
+
+# No Markdown parsing: the upper-case word, wherever it stands (prose, a code
+# span, a fence, a --jq filter), passes only as a code span followed by
+# ", compared ignoring case", with blanks or line ends between the words.
+# Every other spelling fails.
+WORD = re.compile(r"(?<![A-Za-z0-9_])(?:OPEN|CLOSED|MERGED)(?![A-Za-z0-9_])")
+SHAPE = re.compile(r"`(OPEN|CLOSED|MERGED)`,\s+compared\s+ignoring\s+case(?![A-Za-z0-9_])")
+
+
+def check(text):
+    """Return the line of each state word not written in the accepted shape, and the count of words."""
+    accepted = {m.start(1) for m in SHAPE.finditer(text)}
+    words = list(WORD.finditer(text))
+    return [text.count("\n", 0, m.start()) + 1 for m in words if m.start() not in accepted], len(words)
+
+
+# (must fail, text): run first, so an edit that reopens a form fails here.
+FORMS = [
+    (False, "No state here.\n"),
+    (False, "the state is not `OPEN`, compared ignoring case (a REST stand-in prints `open`)\n"),
+    (False, "prints `CLOSED`, compared\nignoring case).\n"),
+    (False, "- `MERGED`,\n  compared ignoring case\n"),
+    (False, "REOPENED and OPENING are other words.\n"),
+    (True, "prints `CLOSED`.\n"),
+    (True, "If it is no longer OPEN, skip it.\n"),
+    (True, "`OPEN` compared ignoring case\n"),
+    (True, "`OPEN`, compared ignoring Case\n"),
+    (True, "`OPEN`, compared ignoring cases\n"),
+    (True, "'OPEN', compared ignoring case\n"),
+    (True, "`OPEN` or `CLOSED`, compared ignoring case\n"),
+    (True, "```bash\ngh pr view 1 --json state --jq '.state == \"MERGED\"'\n```\n"),
+    (True, "`OPEN `, compared ignoring case\n"),
+]
+failed = False
+for number, (fails, form) in enumerate(FORMS, 1):
+    if bool(check(form)[0]) != fails:
+        print(f"error: the state-case check {'passes' if fails else 'fails'} form {number} of its own "
+              f"fixed set, which it must {'fail' if fails else 'pass'}: {form!r}", file=sys.stderr)
+        failed = True
+
+checked = 0
+for path in sorted(glob.glob("skills/*/SKILL.md")):
+    lines, count = check(open(path, encoding="utf-8").read())
+    checked += count
+    for line in lines:
+        print(f"error: {path}:{line}: an issue or pull request state is compared without ignoring case; "
+              "write it as the word in a code span followed by \", compared ignoring case\"", file=sys.stderr)
+        failed = True
+if not failed:
+    print(f"every issue or pull request state is compared ignoring case, at {checked} state words")
+sys.exit(1 if failed else 0)
+PY
+
 # Run-time text in a command template is single-quoted or in a quoted heredoc,
 # never in double quotes (.claude/CLAUDE.md, Writing skills). <default>, the
 # branch name the remote reports, is also never left bare: unquoted, the shell
