@@ -138,7 +138,7 @@ git status --porcelain --untracked-files=normal --ignore-submodules=none
 git symbolic-ref --quiet HEAD
 git rev-parse --verify 'HEAD^{commit}'
 git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'
-git ls-files -v
+{ git ls-files -v || echo 'git ls-files failed'; } | grep -v '^H '
 ```
 
 - `git status` lists anything, untracked files included, or fails: **stop**
@@ -153,9 +153,11 @@ git ls-files -v
   run with outcome `stopped`.
 - Either `git rev-parse` fails (HEAD names no commit, or there is no fetched
   `<default>`): **stop** with outcome `stopped`.
-- `git ls-files -v` fails, or prints a line whose tag (its first character) is
-  a lower-case letter (assume-unchanged) or `S` (skip-worktree) for a file that
-  exists in the tree: **stop** with outcome `stopped`, naming the files.
+- The last command prints `git ls-files failed`, or a line whose tag (its
+  first character) is a lower-case letter (assume-unchanged), or `S`
+  (skip-worktree) for a file that exists in the tree: **stop** with outcome
+  `stopped`, naming the files. It prints only lines not tagged `H`, a plain
+  tracked file, so no output is the usual answer.
   `git status` hides edits to such a file, so the tree may differ from what it
   reports. A skip-worktree file absent from the tree, as sparse checkout
   leaves one, is fine.
@@ -164,14 +166,19 @@ Except in stop-before-merge mode, when the two SHAs differ, first check that
 the move would touch no ignored file:
 
 ```bash
-git ls-files -z --others --ignored --exclude-standard
+git ls-files -z --others --ignored --exclude-standard --directory
 git ls-tree -r -z --name-only 'refs/remotes/origin/<default>'
 ```
 
-If either fails, or two paths, one from each, are equal, or one followed by `/`
-starts the other (an ignored file `d` where the tip tracks `d/x`, or an ignored
-`d/x` where the tip tracks a file `d`), **stop** with outcome `stopped`, naming
-the paths:
+The first lists ignored files and directories, a directory with a trailing `/`:
+drop that slash before comparing. It may also list an untracked directory
+that holds only ignored files; such an entry can stop a run whose move would
+have been safe, which errs on the side of the person's files. Git lists a symlink as a path
+and never follows it, so neither command leaves the tree, and each reads it
+once. If either fails, or two paths, one from each, are equal, or one followed
+by `/` starts the other (an ignored file or directory `d` where the tip tracks
+`d/x`, or an ignored `d/x` where the tip tracks a file `d`), **stop** with
+outcome `stopped`, naming the paths:
 git overwrites an ignored file without warning, and the return would then
 remove it. Otherwise, move to the tip and confirm it:
 
