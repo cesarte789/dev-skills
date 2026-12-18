@@ -470,9 +470,10 @@ TAIL = "; a git setting could hide a change from it"
 FENCE_LINE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
 OPENER = re.compile(r" {0,3}`{3,}(?:bash|sh)?[ \t]*")
 # An earlier line in the fence: a comment, or git commands joined by &&, each
-# with plain arguments and balanced single quotes.
+# with plain arguments (no braces or globs, which the shell expands into
+# other words) and balanced single quotes.
 COMMENT = re.compile(r"[ \t]*#.*")
-EARLIER = re.compile(r"[A-Za-z0-9_ \t./'=:<>^{}@,&-]*")
+EARLIER = re.compile(r"[A-Za-z0-9_ \t./'=:<>^@,&-]*")
 # Only git fetch and git checkout: a git config, update-index or other
 # command there could make the read report a changed tree as clean.
 # Their options come from a fixed list, since others (fetch --upload-pack)
@@ -545,11 +546,8 @@ def check(text):
     # An accepted line neither ends another git word's reach nor answers it, so
     # one placed inside an outer command's quote, $( ) or heredoc hides nothing.
     accepted = {i for i, line in enumerate(lines) if i not in joined and ACCEPTED.fullmatch(line)}
-    # The shell can hand an accepted line more arguments from text around it
-    # (a heredoc inside $( ), an open quote, a function named git), so a line
-    # stays accepted only inside a bash or sh fence whose earlier lines are
-    # each a comment, another accepted line, or a plain command with no
-    # heredoc, $( ), unbalanced quote or line-end backslash.
+    # A line stays accepted only in the fence the comment above this check
+    # describes, with earlier lines COMMENT or GIT_STEP allows.
     # Fences as Markdown reads them: an opener of three or more backticks or
     # tildes, indented at most three spaces, holds every line up to a closer of
     # the same character, at least as long, with nothing after it. A line in a
@@ -756,6 +754,8 @@ FORMS = [
     (True, f"```bash\ngit fetch origin ''--upload-pack=x\ngit status --porcelain {P}\n```\n"),
     (True, f"```bash\ngit checkout --orphan x\ngit status --porcelain {P}\n```\n"),
     (True, f"```bash\ngit checkout x -- '-p'\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch {{--upload-pack=touch,origin}}\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch origin {{a,--upload-pack=touch}}\ngit status --porcelain {P}\n```\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
