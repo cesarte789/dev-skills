@@ -470,12 +470,15 @@ FENCE = re.compile(r"`{3,}")
 DOLLAR_QUOTE = re.compile(r"\$(?=['\"])")
 ESCAPE = re.compile(r"\$'[^']*\\")
 TAIL = "; a git setting could hide a change from it"
-FENCE_LINE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)")
-HTML_OPEN = re.compile(r" {0,3}<(!--|!\[CDATA\[|pre|script|style|textarea|[A-Za-z/!?])", re.I)
+FENCE_LINE = re.compile(r" {0,3}(`{3,}(?!.*`)|~{3,})(.*)")
+HTML_OPEN = re.compile(r" {0,3}<(!--|!\[CDATA\[|(?:pre|script|style|textarea)(?=[ \t>]|$)|[A-Za-z/!?])", re.I)
+# A backtick line whose info string holds a backtick opens no fence, and
+# <pre and the other three name a block of their own only before a blank,
+# > or the line end, as in Markdown.
 # At any indent, and after list markers or quote marks on the same line.
 DEEP = r"(?:[ \t]*(?:[-*+>]|[0-9]+[.)])(?=[ \t]|$))*[ \t]*"
-FENCE_LINE_DEEP = re.compile(DEEP + r"(`{3,}|~{3,})(.*)")
-HTML_OPEN_DEEP = re.compile(DEEP + r"<(!--|!\[CDATA\[|pre|script|style|textarea|[A-Za-z/!?])", re.I)
+FENCE_LINE_DEEP = re.compile(DEEP + r"(`{3,}(?!.*`)|~{3,})(.*)")
+HTML_OPEN_DEEP = re.compile(DEEP + r"<(!--|!\[CDATA\[|(?:pre|script|style|textarea)(?=[ \t>]|$)|[A-Za-z/!?])", re.I)
 HTML_END = {"!--": "-->", "![cdata[": "]]>", "?": "?>", "!": ">", "pre": "</pre>", "script": "</script>",
             "style": "</style>", "textarea": "</textarea>"}
 OPENER = re.compile(r" {0,3}`{3,}(?:bash|sh)?[ \t]*")
@@ -855,6 +858,10 @@ FORMS = [
     (True, f"<div>\n<!X\n>\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, f"<div>\n<!-- a\n-->\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, f"> ```bash\n> git config alias.x y\n> ```bash\n> git status --porcelain {P}\n> ```\n"),
+    (True, f"<prefix>\n</pre>\n```\n\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"<scripts>\n</script>\n```\n\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"```x``\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"```x`\n\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
     (True, "```bash\nalias -- git=echo\n```\n"),
     (True, "```bash\nalias g=x git=echo\n```\n"),
     (True, "```bash\nhash -p /tmp/x git\n```\n"),
