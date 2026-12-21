@@ -408,6 +408,493 @@ if not failed:
 sys.exit(1 if failed else 0)
 PY
 
+# A skill that reads git status to decide whether a tree is clean must see the
+# whole tree. Git settings can hide a change from a plain git status:
+# status.showUntrackedFiles=no hides untracked files, and submodule.<name>.ignore
+# (set by a file the repo commits) hides a submodule change. So every git status
+# in a skill names both modes itself, which overrides either setting.
+python3 - <<'PY'
+import glob
+import re
+import sys
+
+# No shell or Markdown parsing: one written shape passes, and everything else
+# fails. The check splits each line into words at every character but a
+# letter, digit, _ . / - quote or backslash, so shell operators such as
+# $( ; && | > end a word, and compares each word with its quotes, backslashes,
+# trailing dots and a trailing 's taken out, ignoring case. Every word git (or
+# a path ending in it after / or \, with .exe, .cmd or .bat or without)
+# followed by a word status, anywhere later in the file before the next such
+# word, is a git status, and so is git's dashed form git-status, with or
+# without a path before it. A line already accepted below neither ends a git
+# word's reach nor answers it, so one placed inside another command's quote,
+# $( ) or heredoc hides nothing. Reading no line
+# breaks, quotes, fences or indentation, it cannot be cut short by any of them;
+# prose that names git and later says status with no other git between fails
+# too, so say "read" or "check" there. Whatever stands between the two words,
+# it passes only as an accepted command: git status on one line that no
+# backslash or open code span joins to the line before, followed directly by
+# long options separated by blanks, each on the ALLOWED list below, with exactly
+# one --untracked-files=<mode> and exactly one --ignore-submodules=<mode> among
+# them. None on that list takes a separate value, so none can swallow the
+# option after it, and a second mode cannot undo the first. A whole line leaves
+# no room for a pathspec or other argument to narrow it, so a git status in a
+# code span in a sentence fails: reword the sentence, or put the command on a
+# line of its own in a ``` fence labelled bash, sh or nothing (fences read as
+# Markdown reads them, so one inside a tilde fence, a longer fence, an
+# indented block or an HTML block is not a fence of its own) whose earlier lines are each a
+# comment, another accepted line or git fetch and git checkout commands
+# joined by && with plain arguments and only the options GIT_STEP lists, so
+# no heredoc, $( ), open quote, line-end backslash, git setting or other
+# command around it can hand it more arguments, another git or a hidden
+# change. A function (git() or function git), alias or hash entry for git
+# fails anywhere. In short, no word status may stand off an accepted line:
+# one a git word reaches fails as a git status, and one none reaches fails
+# too, since a command (xargs, parallel, find -exec) can hand it to git.
+# A word that reads git or status only once its quotes
+# (bash's $'...' and $"..." included) and backslashes are taken out, or that
+# holds a $'...' with a backslash escape in it (which can spell any word), or
+# once it is joined across a backslash at a line end, fails too, and so does dashed git-status in any of those
+# forms. xargs fails wherever it stands, since it can hand git a status from
+# its input. A word the shell builds by expansion is beyond this check.
+OPTIONS = r"((?:[ \t]+--[a-z][a-z0-9=-]*)+)"
+ACCEPTED = re.compile(r"[ \t]*git[ \t]+status" + OPTIONS + r"[ \t]*")
+UNTRACKED = {"--untracked-files=" + mode for mode in ("no", "normal", "all")}
+SUBMODULES = {"--ignore-submodules=" + mode for mode in ("none", "untracked", "dirty", "all")}
+ALLOWED = UNTRACKED | SUBMODULES | {"--porcelain", "--porcelain=v1", "--porcelain=v2", "--short", "--branch",
+                                    "--no-renames", "--no-ahead-behind", "--ahead-behind"}
+QUOTING = re.compile(r"[\"'\\]")
+CONTINUED = re.compile(r"\\\n[ \t>]*")
+FENCE = re.compile(r"`{3,}")
+# bash quoting $'…' and $"…": its $ goes with the quotes.
+DOLLAR_QUOTE = re.compile(r"\$(?=['\"])")
+ESCAPE = re.compile(r"\$'[^']*\\")
+TAIL = "; a git setting could hide a change from it"
+FENCE_LINE = re.compile(r" {0,3}(`{3,}(?!.*`)|~{3,})(.*)")
+HTML_OPEN = re.compile(r" {0,3}<(!--|!\[CDATA\[|(?:pre|script|style|textarea)(?=[ \t>]|$)|[A-Za-z/!?])", re.I)
+# A backtick line whose info string holds a backtick opens no fence, and
+# <pre and the other three name a block of their own only before a blank,
+# > or the line end, as in Markdown.
+# At any indent, and after list markers or quote marks on the same line.
+DEEP = r"(?:[ \t]*(?:[-*+>]|[0-9]+[.)])(?=[ \t]|$))*[ \t]*"
+FENCE_LINE_DEEP = re.compile(DEEP + r"(`{3,}(?!.*`)|~{3,})(.*)")
+HTML_OPEN_DEEP = re.compile(DEEP + r"<(!--|!\[CDATA\[|(?:pre|script|style|textarea)(?=[ \t>]|$)|[A-Za-z/!?])", re.I)
+HTML_END = {"!--": "-->", "![cdata[": "]]>", "?": "?>", "!": ">", "pre": "</pre>", "script": "</script>",
+            "style": "</style>", "textarea": "</textarea>"}
+OPENER = re.compile(r" {0,3}`{3,}(?:bash|sh)?[ \t]*")
+OPENER_DEEP = re.compile(DEEP + r"`{3,}(?:bash|sh)?[ \t]*")
+# An earlier line in the fence: a comment, or git commands joined by &&, each
+# with plain arguments (no braces or globs, which the shell expands into
+# other words) and balanced single quotes.
+COMMENT = re.compile(r"[ \t]*#.*")
+EARLIER = re.compile(r"[A-Za-z0-9_ \t./'=:<>^@,&-]*")
+# Only git fetch and git checkout: a git config, update-index or other
+# command there could make the read report a changed tree as clean.
+# Their options come from a fixed list, since others (fetch --upload-pack)
+# run a command; any other argument may not start with a dash, quoted or not.
+GIT_STEP = re.compile(r"[ \t]*git[ \t]+(?:fetch|checkout)(?:[ \t]+(?:--quiet|--prune|--detach|-b|"
+                      r"(?!'*-)(?:[^'<&\s]|<(?![<(])|'[^']*')+))*[ \t]*")
+SHADOW = re.compile(r"(?i)\bfunction[ \t]+[\"'\\]*(?:[^\s/]*/)*git\b|\bgit[ \t]*\([ \t]*\)|"
+                    r"\balias\b[^\n]*?(?<![A-Za-z0-9_.-])[\"'\\]*git[\"'\\]*=|\bhash\b[^\n]*\bgit\b")
+
+
+def is_git(word):
+    """Whether word, its quotes, trailing dots, a trailing 's and any path before a / or \\ taken out, is git."""
+    word = re.sub(r"'s$", "", word.rstrip("."), flags=re.I)
+    last = re.split(r"[/\\]", word.rstrip("."))[-1]
+    return (re.fullmatch(r"git(?:\.exe|\.cmd|\.bat)?", QUOTING.sub("", last).rstrip(".").lower()) is not None
+            or re.fullmatch(r"(?:.*/)?git(?:\.exe)?", QUOTING.sub("", word).rstrip(".").lower()) is not None)
+
+
+def is_dashed(word):
+    """Whether word is git's dashed form of status, git-status, with or without a path or .exe before it."""
+    last = re.split(r"[/\\]", word.rstrip("."))[-1]
+    return re.fullmatch(r"git-status(?:\.exe)?", QUOTING.sub("", last).rstrip(".").lower()) is not None
+
+
+def is_status(word):
+    """Whether word, its quotes, backslashes, trailing dots and a trailing 's taken out, is status."""
+    return re.fullmatch(r"status(?:'s)?", re.sub(r"[\"\\]", "", word).rstrip(".").lower()) is not None or \
+        QUOTING.sub("", word).rstrip(".").lower() == "status"
+
+
+def check(text):
+    """Return (errors, count): a (line, reason) per fault in text, and how many git status it held to the rule."""
+    errors = []
+    count = 0
+    # Markdown ends a line at a lone carriage return too, which these lines
+    # do not, so the two could disagree on where a fence is.
+    for m in re.finditer(r"\r(?!\n)", text):
+        count += 1
+        errors.append((text.count("\n", 0, m.start()) + 1, "after a lone carriage return, which Markdown "
+                       "reads as a line end" + TAIL))
+    for word in re.finditer(r"(?:" + CONTINUED.pattern + r"|[^\s`])+", text):
+        joined = CONTINUED.sub("", word.group(0))
+        line = text.count("\n", 0, word.start()) + 1
+        if ESCAPE.search(joined):
+            count += 1
+            errors.append((line, "in a word whose $'...' holds a backslash escape, which can spell git or "
+                           "status" + TAIL))
+            continue
+        # Shell punctuation attached to a word ((, ;, &&, =) splits it, as in the pairing below.
+        for piece in re.split(r"[^A-Za-z0-9_./'\"\\$-]+", joined):
+            last = QUOTING.sub("", DOLLAR_QUOTE.sub("", piece)).split("/")[-1].rstrip(".").lower()
+            if last in ("git", "status", "git-status", "git-status.exe") and (
+                    last not in piece.lower() or piece not in word.group(0)):
+                count += 1
+                errors.append((line, "in a word that reads " + last
+                               + " only once its quotes, backslashes or line end are taken out" + TAIL))
+            elif re.fullmatch(r"xargs(?:\.exe)?", last):
+                count += 1
+                errors.append((line, "in xargs, which can hand git a status read from its input" + TAIL))
+    lines = text.split("\n")
+    # A line that a backslash or an open code span joins onto the line before:
+    # a git status there is not alone on its line.
+    joined = set()
+    ticks = 0
+    for i, line in enumerate(lines):
+        if not line.strip():
+            ticks = 0
+            continue
+        if i and lines[i - 1].strip() and (lines[i - 1].rstrip().endswith("\\") or ticks % 2):
+            joined.add(i)
+        ticks += FENCE.sub("", line).count("`")
+    # Pairs: each git word with the first status word after it, anywhere in
+    # the file, unless another git word comes first.
+    words = [(i, word) for i, line in enumerate(lines)
+             for word in re.split(r"[^A-Za-z0-9_./'\"\\-]+", line) if word]
+    # An accepted line neither ends another git word's reach nor answers it, so
+    # one placed inside an outer command's quote, $( ) or heredoc hides nothing.
+    accepted = {i for i, line in enumerate(lines) if i not in joined and ACCEPTED.fullmatch(line)}
+    # A line stays accepted only in the fence the comment above this check
+    # describes, with earlier lines COMMENT or GIT_STEP allows.
+    # Fences as Markdown reads them: an opener of three or more backticks or
+    # tildes, indented at most three spaces, holds every line up to a closer of
+    # the same character, at least as long, with nothing after it. A line in a
+    # tilde fence, an indented block or a longer fence's body is not in a
+    # fence of its own here.
+    # Where an HTML block starts is not always clear, so the fences are read
+    # twice, once taking each line that starts with a tag as one and once
+    # taking none as one, and a line stays accepted only when both readings
+    # keep it. Inside a list item Markdown measures indentation from the
+    # item's text, so each reading is also run again with a fence or tag
+    # line at any indent taken as one.
+    def keep(aware, deep):
+        fence_line, html_open, opener = (FENCE_LINE_DEEP, HTML_OPEN_DEEP, OPENER_DEEP) if deep else \
+            (FENCE_LINE, HTML_OPEN, OPENER)
+        kept = set(accepted)
+        fence = None
+        html = None
+        nested = False
+        for i, line in enumerate(lines):
+            # An HTML block outside a fence (<pre>, <!--, any line starting with
+            # a tag) holds raw text, so a backtick line in it opens no fence. Its
+            # end is read as Markdown reads it, or later where unsure: the
+            # closing tag, -->, ?>, ]]> or > for those kinds, else a blank line.
+            if aware and fence is None and html is None and html_open.match(line):
+                html = HTML_END.get(html_open.match(line).group(1).lower(), "")
+                if html and html in line.lower()[line.index("<") + 2:]:
+                    html = None
+                if i in accepted:
+                    kept.discard(i)
+                continue
+            if html is not None:
+                # A <pre>, <!-- or other kind with an end marker can start
+                # inside a block that ends at a blank line, and then holds
+                # on to its own marker; past that marker the outer block
+                # still runs to a blank line.
+                inner = html_open.match(line)
+                if not html and inner and HTML_END.get(inner.group(1).lower()):
+                    html = HTML_END[inner.group(1).lower()]
+                    nested = True
+                    if html in line.lower()[line.index("<") + 2:]:
+                        html = ""
+                elif html and html in line.lower():
+                    html = "" if nested else None
+                elif not html and not line.strip():
+                    html = None
+                    nested = False
+                kept.discard(i)
+                continue
+            mark = fence_line.fullmatch(line)
+            if fence is None and mark:
+                fence = (i, mark.group(1), opener.fullmatch(line) is not None)
+                continue
+            if fence is not None and mark and not mark.group(2).strip() and mark.group(1)[0] == fence[1][0] \
+                    and len(mark.group(1)) >= len(fence[1]):
+                fence = None
+                continue
+            if i in kept and (fence is None or not fence[2] or not all(
+                    k in accepted or COMMENT.fullmatch(lines[k]) or EARLIER.fullmatch(lines[k]) and all(
+                        GIT_STEP.fullmatch(step) for step in lines[k].split("&&"))
+                    for k in range(fence[0] + 1, i))):
+                kept.discard(i)
+        return kept
+
+    accepted = keep(True, False) & keep(False, False) & keep(True, True) & keep(False, True)
+    for m in SHADOW.finditer(text):
+        count += 1
+        errors.append((text.count("\n", 0, m.start()) + 1, "in a function or alias named git, which can "
+                       "change what an accepted git status runs" + TAIL))
+    pairs = {}
+    for k, (i, word) in enumerate(words):
+        if is_dashed(word):
+            pairs.setdefault(i, []).append(None)
+            continue
+        if not is_git(word) or i in accepted:
+            continue
+        for j, later in words[k + 1:]:
+            if j in accepted:
+                continue
+            if is_git(later) or is_dashed(later):
+                break
+            if is_status(later):
+                pairs.setdefault(i, []).append(j)
+                break
+    # A status word that no git word before it reaches can still reach git at
+    # run time (echo status | xargs git, | parallel git, find status -exec
+    # git {}), so every status word off an accepted line must end a pair.
+    reach = False
+    for i, word in words:
+        if i in accepted:
+            continue
+        if is_dashed(word):
+            reach = False
+        elif is_git(word):
+            reach = True
+        elif is_status(word):
+            if not reach:
+                count += 1
+                errors.append((i + 1, "in a status word no git word before it reaches, which a command "
+                               "can still hand to git" + TAIL))
+            reach = False
+    for i in accepted:
+        pairs.setdefault(i, []).append(i)
+    for i, ends in sorted(pairs.items()):
+        number = i + 1
+        count += len(ends)
+        match = ACCEPTED.fullmatch(lines[i]) if ends == [i] and i in accepted else None
+        if match is None:
+            errors.append((number, "not written as git status followed directly by long options "
+                           "this check lists, alone on its line" + TAIL))
+            continue
+        options = match.group(1).split()
+        if not set(options) <= ALLOWED:
+            errors.append((number, "with an option this check does not list" + TAIL))
+            continue
+        wrong = [name for name, modes in (("--untracked-files=<mode>", UNTRACKED),
+                                          ("--ignore-submodules=<mode>", SUBMODULES))
+                 if sum(option in modes for option in options) != 1]
+        if wrong:
+            errors.append((number, "without exactly one " + " and exactly one ".join(wrong) + TAIL))
+    return errors, count
+
+
+# The forms this check must fail (True) or pass (False), so an edit to it
+# cannot reopen one unseen. P stands for the two pinned modes.
+P = "--untracked-files=normal --ignore-submodules=none"
+FORMS = [
+    (False, f"```bash\ngit status --porcelain {P}\n```\n"),
+    (False, "```bash\ngit status --porcelain --untracked-files=no --ignore-submodules=all\n```\n"),
+    (True, f"    git status --short --branch {P}\n"),
+    (False, f"- **tree state**: clean when this lists nothing:\n\n  ```bash\n  git status --short {P}\n  ```\n"),
+    (False, "Check that the tree is clean, then commit.\n"),
+    (True, "The status read above lists nothing.\n"),
+    (False, "```bash\ngit log --format='%s' -- status.md\n```\n"),
+    (False, "Read `.status` from the reply.\n"),
+    (False, "The git checkout is ready.\n\nRun `git fetch`, then read the CI checks' state.\n"),
+    (False, f"```bash\ngit fetch origin --quiet\ngit status --porcelain {P}\ngit rev-parse HEAD\n```\n"),
+    (True, f"~~~~bash\ngit status --porcelain {P}\n~~~~\n"),
+    (False, "```bash\n{ git ls-files -v || echo 'git ls-files failed'; } | grep -v '^H '\n```\n"),
+    (True, f"```bash\n\"git\" status --porcelain {P}\n```\n"),
+    (True, "```bash\ngit status --porcelain\n```\n"),
+    (True, "```bash\ngit status\n```\n"),
+    (True, "Run `git status` first.\n"),
+    (True, f"Run `git status --porcelain {P}` first.\n"),
+    (True, "```bash\ngit status --porcelain --untracked-files=normal\n```\n"),
+    (True, "```bash\ngit status --porcelain --ignore-submodules=none\n```\n"),
+    (True, "```bash\ngit status --porcelain --untracked-files --ignore-submodules=none\n```\n"),
+    (True, "```bash\ngit status --porcelain -uno --ignore-submodules=none\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P} -- sub\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P}   # verify\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P} && git diff\n```\n"),
+    (True, f"```bash\ngit -C sub status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit --no-pager status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit -c status.showUntrackedFiles=no status --porcelain {P}\n```\n"),
+    (True, f"```bash\ncd sub; git status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit status \\\n  --porcelain {P}\n```\n"),
+    (True, f"```bash\necho \\\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit sta\\\ntus --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit 'status' --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit sta''tus --porcelain {P}\n```\n"),
+    (True, f"```bash\n'git' status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngi\\t status --porcelain {P}\n```\n"),
+    (True, f"Run `git\nstatus --porcelain {P}` first.\n"),
+    (True, f"Run `git -C '<path>'\nstatus --porcelain {P}` first.\n"),
+    (True, f"```bash\ngit -p status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit -P status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit --no-pager -P status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit -C 'a b' status --porcelain {P}\n```\n"),
+    (True, f"```bash\n/usr/bin/git status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit\\\n status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P} --untracked-files=no\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P} --ignore-submodules=all\n```\n"),
+    (True, f"```bash\necho git status --porcelain {P}\n```\n"),
+    (True, "```bash\nif [ -z \"$(git status --porcelain)\" ]; then true; fi\n```\n"),
+    (True, "```bash\nout=$(git status)\n```\n"),
+    (True, "```bash\n(git status)\n```\n"),
+    (True, "```bash\ntrue;git status\n```\n"),
+    (True, "```bash\ntrue&&git status\n```\n"),
+    (True, "```bash\ngit status|cat\n```\n"),
+    (True, "```bash\ngit status>out\n```\n"),
+    (True, "```bash\n{ git status; }\n```\n"),
+    (True, "```bash\n!git status\n```\n"),
+    (True, "Run git status, then commit.\n"),
+    (True, "Run git status.\n"),
+    (True, "```bash\ngit st$'a'tus\n```\n"),
+    (True, "```bash\ngit $'\\x73tatus'\n```\n"),
+    (True, "```bash\n$'\\147it' status\n```\n"),
+    (True, "```bash\ngit st$\"a\"tus\n```\n"),
+    (True, "```bash\ng$'i't status\n```\n"),
+    (True, "```bash\ngi$'t' status --porcelain\n```\n"),
+    (True, f"```bash\ngit -c x.y='\ngit status --porcelain {P}\n' status --porcelain\n```\n"),
+    (True, f"```bash\ngit -C \"$(\ngit status --porcelain {P}\n)\" status\n```\n"),
+    (True, f"```bash\ngit -C . $(cat <<'X'\ngit status --porcelain {P}\nX\n) status\n```\n"),
+    (True, "```bash\n/usr/lib/git-core/git-status --porcelain\n```\n"),
+    (True, "```bash\n\"$(git --exec-path)/git-status\"\n```\n"),
+    (True, "```bash\ngit-status\n```\n"),
+    (True, "```powershell\n'C:\\Program Files\\Git\\bin\\git.exe' status\n```\n"),
+    (True, "```powershell\n& \"C:\\Git\\bin\\git.exe\" status --porcelain\n```\n"),
+    (True, "```bat\ngit.cmd status\n```\n"),
+    (True, "```bash\ngit -C x \\\n  -c 'a\nb' status --porcelain\n```\n"),
+    (True, "```bash\ngit \\\n  -C \"$(\npwd)\" status\n```\n"),
+    (True, "```bash\ngit -C \"$(\n  git rev-parse --show-toplevel\n  true\n)\" status --porcelain\n```\n"),
+    (True, "```bash\ngit -C \"a\\\"b\nc\nd\" status --porcelain\n```\n"),
+    (True, "```bash\ngit -C ${x:-a\nb\nc} status --porcelain\n```\n"),
+    (True, "The git checkout is ready.\n\nLater, read its status.\n"),
+    (True, "~~~bash\ngit -C \"$(cat <<'X'\n```\nX\n)\" status --porcelain\n~~~\n"),
+    (True, "````bash\ngit -C \"$(cat <<'X'\n```\nX\n)\" status --porcelain\n````\n"),
+    (True, "```bash\ngit -C \"$(cat <<'X'\n~~~~\nX\n)\" status\n```\n"),
+    (True, "```bash\ncat <<'X'\n~~~~\nX\ngit -C \"$(\npwd\n)\" status\n```\n"),
+    (True, "    git -C 'a\n    b\n    c' status --porcelain\n"),
+    (True, "Run:\n\n    git -C \"$(\n      pwd\n    )\" status\n"),
+    (True, "```bash\ngit -C \"$(\n  pwd\n)\" status --porcelain\n```\n"),
+    (True, "```bash\ngit -C 'a\nb\nc' status --porcelain\n```\n"),
+    (True, "```bash\ngit -c a.b='x\ny\nz' status\n```\n"),
+    (True, "```bash\ngit -C \"$(cat <<'X'\n/tmp\n\nX\n)\" status --porcelain\n```\n"),
+    (True, "- step:\n\n  ~~~bash\n  git -C 'a\n  b' -P \\\n  status\n  ~~~\n"),
+    (True, "Then run git\nstatus. If it lists anything, stop.\n"),
+    (True, "Then run `git\n-C x` and status.\n"),
+    (True, "```bash\nGIT status\n```\n"),
+    (True, "```bash\nGit Status --porcelain\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P}\n```\n\nRead git\nstatus. here.\n"),
+    (True, "Then run git status. If it lists anything, stop.\n"),
+    (True, "Read git status's output.\n"),
+    (True, "```bash\ngit status.\n```\n"),
+    (True, "```bash\ngit.exe status\n```\n"),
+    (True, "```bash\nC:/Git/bin/git.exe status --porcelain\n```\n"),
+    (True, f"```bash\ngit status --porcelain {P}\r-- sub\n```\n"),
+    (True, "- `git status --short --branch` lists a changed file.\n"),
+    (True, "Confirm `git status` shows only guard changes.\n"),
+    (True, "```bash\n/usr/lib/git-core/git\\-status --porcelain\n```\n"),
+    (True, "```bash\n/usr/lib/git-core/git-\\status --porcelain\n```\n"),
+    (True, "```bash\n\"$(git --exec-path)\"/git\\-status --porcelain\n```\n"),
+    (True, "```bash\ngit-stat\\us\n```\n"),
+    (True, "```bash\ngi\\t-status\n```\n"),
+    (True, "```bash\ngit-'status' --short\n```\n"),
+    (True, "```bash\nprintf '%s\\n' status | xargs git\n```\n"),
+    (True, "```bash\necho status --porcelain | /usr/bin/xargs git\n```\n"),
+    (True, "```bash\n(g$'i't status)\n```\n"),
+    (True, "```bash\ntrue;g$'i't status\n```\n"),
+    (True, "```bash\ntrue&&g$\"i\"t status --porcelain\n```\n"),
+    (True, "```bash\ngit -c alias.x=st$'a'tus x\n```\n"),
+    (True, "```bash\ntrue|xargs git\n```\n"),
+    (True, "Read git's status here.\n"),
+    (True, "Read the Git's status.\n"),
+    (True, f"```bash\nsh -c \"$(cat <<'X'\ngit status --porcelain {P}\nX\n) --untracked-files=no\"\n```\n"),
+    (True, f"```bash\n{{ cat <<'X'\ngit status --porcelain {P}\nX\necho --untracked-files=no; }} | paste -sd' ' | sh\n```\n"),
+    (True, f"```bash\ngit() {{ command git \"$@\" --untracked-files=no; }}\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\nfunction /usr/bin/git {{ :; }}\n```\n"),
+    (True, f"```bash\nalias git='git -c status.showUntrackedFiles=no'\n```\n"),
+    (True, f"```bash\neval \"$(echo \"\ngit status --porcelain {P}\n\") -- sub\"\n```\n"),
+    (True, f"```bash\necho 'x\ngit status --porcelain {P}\n```\n"),
+    (False, f"```bash\n# read the tree\ngit checkout --detach 'refs/remotes/origin/<default>'\ngit status --porcelain {P}\ngit rev-parse --verify 'HEAD^{{commit}}'\n```\n"),
+    (True, f"~~~bash\nsh -c \"$(sed '1d;$d' <<'X'\n```\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n~~~\n"),
+    (True, f"    sh -c \"$(sed '1d;$d' <<'X'\n    ```\n    git status --porcelain {P}\n    ```\n    X\n    ) --untracked-files=no\"\n"),
+    (True, f"````bash\nsh -c \"$(sed '1d;$d' <<'X'\n```\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n````\n"),
+    (False, "Git (the CLI) is required; see git(1).\n"),
+    (True, "```bash\ngit () { :; }\n```\n"),
+    (True, f"```bash\ngit checkout x <<'X'\ngit status --porcelain {P}\nX\n```\n"),
+    (True, f"```bash\ngit update-index --skip-worktree README.md\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit config core.fsmonitor 'true'\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit config core.worktree /tmp/elsewhere\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch && git config --global core.excludesFile /tmp/all\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit -c core.fsmonitor=true checkout x\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch --upload-pack='git update-index --skip-worktree f & git-upload-pack' .\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch -u '--upload-pack=x' .\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch origin ''--upload-pack=x\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit checkout --orphan x\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit checkout x -- '-p'\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch {{--upload-pack=touch,origin}}\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch origin {{a,--upload-pack=touch}}\ngit status --porcelain {P}\n```\n"),
+    (True, "```bash\nprintf '%s\\n' status | parallel git\n```\n"),
+    (True, "```bash\necho status | parallel -X git\n```\n"),
+    (True, "```bash\nfind status -prune -exec git {} --porcelain ';'\n```\n"),
+    (True, "```bash\necho status |\nenv git\n```\n"),
+    (True, "Check the status first, then run git.\n"),
+    (True, f"<pre>\nsh -c \"$(sed '1d;$d' <<'X'\n```bash\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n</pre>\n"),
+    (True, f"<details>\n<pre>\n```bash\ngit status --porcelain {P}\n```\n</pre>\n</details>\n"),
+    (True, f"<!--\n```bash\ngit status --porcelain {P}\n```\n-->\n"),
+    (False, f"<!-- repo-conventions -->\n\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"<x\n````bash\nsh -c \"$(cat <<'X'\n\n```\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n````\n"),
+    (True, f"A line.\n<default> is the branch\n````bash\nsh -c \"$(cat <<'X'\n\n```\ngit status --porcelain {P}\n```\nX\n) --untracked-files=no\"\n````\n"),
+    (True, f"<![CDATA[\n\n```bash\ngit status --porcelain {P}\n```\n]]>\n"),
+    (True, f"<?x\n\n```bash\ngit status --porcelain {P}\n```\n?>\n"),
+    (True, f"<!X\n\n```bash\ngit status --porcelain {P}\n```\n>\n"),
+    (True, f"<b>Check</b> the tree:\n```bash\ngit update-index --assume-unchanged x\n\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"<default> is the branch\n```bash\ngit config alias.x y\n\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"<x\n<pre>\ngit config status.showUntrackedFiles no\n\n```bash\ngit status --porcelain {P}\n```\n</pre>\n"),
+    (True, f"<x\n<!--\ngit config alias.x y\n\n```bash\ngit status --porcelain {P}\n```\n-->\n"),
+    (True, f"1. Run:\n\n    ~~~bash\n    sh -c \"$(sed '1d;$d' <<'X'\n   ```\n   git status --porcelain {P}\n   ```\n    X\n    ) --untracked-files=no\"\n    ~~~\n"),
+    (True, f"- Run:\n\n    ````bash\n    sh -c \"$(sed '1d;$d' <<'X'\n   ```\n   git status --porcelain {P}\n   ```\n    X\n    ) --untracked-files=no\"\n    ````\n"),
+    (True, f"- Run:\n\n    <pre>\n   ```bash\n   git status --porcelain {P}\n   ```\n    </pre>\n"),
+    (True, f"- ```bash\n  git config core.excludesFile /tmp/all\n  ```bash\n  git status --porcelain {P}\n  ```\n"),
+    (True, f"1. ```bash\n   git config alias.x y\n   ```sh\n   git status --porcelain {P}\n   ```\n"),
+    (True, f"- <pre>\n  ```bash\n  git status --porcelain {P}\n  ```\n"),
+    (True, f"<div>\n<!X\n>\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"<div>\n<!-- a\n-->\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"> ```bash\n> git config alias.x y\n> ```bash\n> git status --porcelain {P}\n> ```\n"),
+    (True, f"<prefix>\n</pre>\n```\n\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"<scripts>\n</script>\n```\n\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"```x``\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"```x`\n\n```\ngit config alias.x y\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, f"a\r```\ngit update-index --skip-worktree README.md\n```bash\ngit status --porcelain {P}\n```\n"),
+    (True, "```bash\nalias -- git=echo\n```\n"),
+    (True, "```bash\nalias g=x git=echo\n```\n"),
+    (True, "```bash\nhash -p /tmp/x git\n```\n"),
+    (True, f"```bash\nexport PATH=/tmp/x:$PATH\ngit status --porcelain {P}\n```\n"),
+    (True, f"```bash\ngit fetch && PATH=/tmp/x && git checkout x\ngit status --porcelain {P}\n```\n"),
+    (False, f"  ```bash\n  git fetch origin --quiet && git checkout -b docs/x 'refs/remotes/origin/<default>'\n  # verify\n  git status --short {P}\n  ```\n"),
+]
+failed = False
+for number, (fails, form) in enumerate(FORMS, 1):
+    if bool(check(form)[0]) != fails:
+        print(f"error: the git status check {'passes' if fails else 'fails'} form {number} of its own "
+              f"fixed set, which it must {'fail' if fails else 'pass'}: {form!r}", file=sys.stderr)
+        failed = True
+
+checked = 0
+for path in sorted(glob.glob("skills/*/SKILL.md")):
+    errors, count = check(open(path, encoding="utf-8", newline="").read().replace("\r\n", "\n"))
+    checked += count
+    for line, why in errors:
+        print(f"error: {path}:{line}: git status {why}", file=sys.stderr)
+        failed = True
+if not failed:
+    print(f"every git status names its untracked and submodule modes, at {checked} git status")
+sys.exit(1 if failed else 0)
+PY
+
 # gh's --json prints an issue state, OPEN or CLOSED, in upper case, and the
 # REST call a skill falls back to prints the same state in lower case. So a
 # skill that compares one must ignore case, and every OPEN or CLOSED in a skill

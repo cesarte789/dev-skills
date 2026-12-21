@@ -85,8 +85,14 @@ The entries:
   branch's PR, override loaded or not; its `number` is `<N>` from then on.
 - **check out the PR head** — `gh pr checkout <N>` (it fetches first, fork
   heads included)
-- **tree state** — clean when `git status --short --branch` lists no changed
-  or untracked file and no `ahead` count (no unpushed commits). `review-diff`'s
+- **tree state** — clean when this lists no changed or untracked file and no
+  `ahead` count (no unpushed commits); a read that fails is never clean:
+
+  ```bash
+  git status --short --branch --untracked-files=normal --ignore-submodules=none
+  ```
+
+  `review-diff`'s
   entry of this name asks only for a clean tree at the checked-out commit, so
   an override entry serving both skills reports unpushed commits too.
 - **working trees** — `git worktree list --porcelain`: the path on each
@@ -132,7 +138,7 @@ The entries:
   result onto these five states.
 - **CI logs** — for a failed check: `gh run view <run-id> --log-failed`,
   `<run-id>` being the digits after `/runs/` in that check's `link`. A check
-  whose `link` holds no such run (a third-party status or app) has no logs
+  whose `link` holds no such run (a third-party commit check or app) has no logs
   here: diagnose it from its name, description and `link`.
 - **mark ready** — `gh pr ready <N>`
 - **comment on the PR** — the body on stdin:
@@ -201,7 +207,10 @@ belong to the PR, then **commit the round** (when there are uncommitted
 changes) and **push** them first — reviewers
 read the PR's diff, so work that is not pushed escapes review. If anything does
 not belong, stop and report it: the loop needs a clean tree, and foreign work
-must never be committed just to reach the done condition.
+must never be committed just to reach the done condition. A **tree state**
+read that fails, here or at the done condition, stops the run at once with
+`polish-pr stopped: tree state failed: <the error>`, so it never spins to the
+cap.
 
 ## The loop
 
@@ -381,7 +390,7 @@ wherever the failed sync left it.
 Summarize: how many iterations, what was fixed each round, the review
 composition (reviewers per round; whether `security-review` ran and each of
 its findings' outcomes — fixed, or dismissed with the reason — or why the
-pass was not needed), the final test/build status, and the PR URL. If you
+pass was not needed), the final test/build result, and the PR URL. If you
 stopped at the cap, say so and never call the result clean (the comment rule
 above says why) — list what remains or landed unreviewed so the user can
 decide. If the run ended on genuine steering from outside the diff, lead with

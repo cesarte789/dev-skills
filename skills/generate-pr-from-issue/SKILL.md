@@ -98,8 +98,8 @@ The entries:
   git diff --cached --quiet --no-relative --no-ext-diff --ignore-submodules=none
   ```
 
-  Exit status 0 means nothing is staged, 1 means something is, and any other
-  status means the index could not be checked. The flags keep in view a
+  Exit code 0 means nothing is staged, 1 means something is, and any other
+  code means the index could not be checked. The flags keep in view a
   staged change that a git setting could otherwise hide: one outside the
   current directory, one in a submodule, or one an external diff program
   reports as no change.

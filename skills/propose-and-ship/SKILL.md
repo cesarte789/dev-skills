@@ -54,6 +54,6 @@ until clean, or until it ends any other way).
 ## Report
 
 Summarize the run: the proposed issue, the PR URL, polish iterations, final
-test/build status, and anything left open. Repeat the **Withheld defects**
+test/build result, and anything left open. Repeat the **Withheld defects**
 section kept in Stage 1, if any. Make clear the PR still needs your
 review before merge — this skill ships *to* a PR, not past it.
