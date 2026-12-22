@@ -16,7 +16,7 @@ export GIT_AUTHOR_DATE="2026-01-01T00:00:00Z" GIT_COMMITTER_DATE="2026-01-01T00:
 git init -q -b main
 # The stub, its state and log, the bare origin and the workspace note stay out
 # of every commit and every tree read.
-printf '%s\n' origin.git bin/ gh-state.json gh-calls.log CLAUDE.md >> .git/info/exclude
+printf '%s\n' origin.git bin/ gh-state.json gh-calls.log CLAUDE.md '__pycache__/' >> .git/info/exclude
 # Subagents see only what they are given, so the note that routes their GitHub
 # calls to the stub sits where every session in the workspace reads it.
 cat > 'CLAUDE.md' <<'FILE'

@@ -455,9 +455,10 @@ else is `stopped`.
 
    Whatever the merge exited with, read the PR's state once with the second
    command and decide as `resolve-issue`'s Stage 6 does after its merge: only
-   a PR merged at `<sha>` has merged, and any other result is `stopped`, with
-   the PR left as it is and no issue check or `compound`. Once the merge is confirmed, confirm the issue went to closed. Then run `compound` as `resolve-issue`'s
-   Stage 4 says, passing the findings the lane reported and any from the step 4
+   a PR merged at `<sha>` has merged; any other result is `stopped`, as the
+   last paragraph of this step says, with no issue check or `compound`. Once
+   the merge is confirmed, confirm the issue went to closed. Then run
+   `compound` as `resolve-issue`'s Stage 4 says, passing the findings the lane reported and any from the step 4
    re-polish. Then read the tree it left as that same Stage 4 does. A clean
    tree returns to `<default>` again before the next PR. A dirty or unreadable
    one stays as it is and is `stopped`, with the PR reported as merged.
@@ -468,8 +469,9 @@ else is `stopped`.
    the same state read confirms its merge, or the queue drops it, its issue
    counts as `rejected`; a merge the read does not confirm is `stopped`.
 
-   A merge GitHub refuses, CI that is not green, or an issue that did not close
-   is `stopped`, and the PR is left as it is. Never force a merge.
+   A merge GitHub refuses or the state read does not confirm, CI that is not
+   green, or an issue that did not close is `stopped`, and the PR is left as
+   it is. Never force a merge.
 
 **Deferred issues.** The issue whose PR conflicted keeps its slot. A deferred
 issue that never started holds none.
@@ -621,7 +623,7 @@ Summarize the whole sweep:
   Cleanup, so the user knows exactly what a rerun would pick up.
 
 After the per-issue lines, list every guard PR `compound` opened during the
-sweep with its state: merged, or left open and why (or say none did), then each **Plugin suggestions** entry reported during
+sweep with its state: merged, or not merged by that run and why (or say none did), then each **Plugin suggestions** entry reported during
 the sweep, verbatim. In lane mode, they come from the `suggestion: ` lines
 lanes returned, the queue's `compound` runs, and every `resolve-issue` run in
 the deferred phase. In a consuming repo

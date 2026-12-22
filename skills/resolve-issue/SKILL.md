@@ -601,8 +601,9 @@ to the head it reviewed, never forcing a merge GitHub refuses.
   on GitHub, which a later push may have moved), then Stage 4.
 - Any other ending (`clean, not marked ready: …` and
   `polish-pr stopped: merge refused: …` included): **do not merge.** Leave the
-  PR as it is (open, unless polish-pr's outcome line says it merged at another
-  head), report exactly why polish stopped, and stop.
+  PR as it is, giving its state only as polish-pr's outcome line does (a stop
+  after a merge request can leave it merged, queued or unknown), report
+  exactly why polish stopped, and stop.
 
 ## Stage 4 — Merge
 
@@ -782,7 +783,7 @@ or on a recommendation with its evidence) or left open, and any `needs-answer`
 label added, removed or failing to remove; Stage 1c's verdict and comment URL,
 or why it was skipped, and what a *narrow it* verdict cut; the PR URL and polish
 iterations; the final test/build result; each guard PR `compound` opened with
-its state (merged, or left open and why), or why none, and its **Plugin
+its state (merged, or not merged by that run and why), or why none, and its **Plugin
 suggestions** verbatim; on a rejection, Stage 6's file and PR URL, or why
 nothing was anchored; and anything left open. On the merge path, end on
 `<default>` as Stage 4 says; in stop-before-merge mode, end as Arguments says;
