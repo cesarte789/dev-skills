@@ -465,11 +465,11 @@ else is `stopped`.
    A Stage 6 PR instead waits for green CI on its head, as `resolve-issue`'s
    Stage 6 waits, counted from step 2's push, or from now when nothing was
    pushed. It merges pinned to that head's SHA, and runs no `compound`. Once
-   the queue merges or drops a Stage 6 PR, its issue counts as `rejected`.
-   Its merge is confirmed by the same state read, and is otherwise `stopped`.
+   the same state read confirms its merge, or the queue drops it, its issue
+   counts as `rejected`; a merge the read does not confirm is `stopped`.
 
    A merge GitHub refuses, CI that is not green, or an issue that did not close
-   is `stopped`, and the PR stays open. Never force a merge.
+   is `stopped`, and the PR is left as it is. Never force a merge.
 
 **Deferred issues.** The issue whose PR conflicted keeps its slot. A deferred
 issue that never started holds none.

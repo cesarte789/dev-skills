@@ -191,9 +191,10 @@ head it reviewed once CI is green on its latest push.
   report the failure and end the run there. (A stand-in for its **merge** may
   delete no branch, which step 0's per-run branch name leaves harmless.)
 - **Any other ending** (`clean, not marked ready: …` and
-  `polish-pr stopped: merge refused: …` included): the PR stays open; never
-  merge or force it here. Stay on the PR branch polish left checked out, and
-  report why, quoting polish-pr's outcome line.
+  `polish-pr stopped: merge refused: …` included): never merge or force it
+  here. The PR is open unless polish-pr's outcome line says it merged at
+  another head. Stay where polish left the checkout, and report why, quoting
+  polish-pr's outcome line.
 
 ## Report
 

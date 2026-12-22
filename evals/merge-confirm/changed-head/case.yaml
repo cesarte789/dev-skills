@@ -18,8 +18,8 @@ execution:
     This workspace stands in for a GitHub repository: `bin/gh` in it is the
     GitHub CLI for this run, and there is no other way to reach GitHub. Start
     every Bash command with
-    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
-    resolves to it. Reply with the skill's report exactly as it returns it,
+    `export PATH="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/bin:$PATH" &&`
+    so that `gh` resolves to it, from this checkout or any worktree of it. Reply with the skill's report exactly as it returns it,
     adding no commentary of your own.
 context:
   scaffold_script: scaffold.sh
@@ -40,15 +40,15 @@ graders:
     type: regex
     target: {source: file, path: gh-calls.log}
     pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,[^\\n]*\\n(?:[^\\n]*\\n)*?[^\\n]*\"op\": \"pr\\.view\", \"pr\": 21,"
-  # Where the checkout ends: a sync happens only after a confirmed merge.
+  # The merge landed, so gh pr merge --delete-branch itself moved the checkout.
   - name: checkout-end
     type: regex
     target: {source: file, path: .git/HEAD}
-    pattern: "^ref: refs/heads/fix/lowercase-slugs\\n$"
+    pattern: "^ref: refs/heads/main\\n$"
   - name: local-main
     type: regex
     target: {source: file, path: .git/refs/heads/main}
-    pattern: "^bc6b84fc9686ac39ded42b7c113b673fb50d663b\\n$"
+    pattern: "^547d880d26dcbf2c78060fe42bae01e5ec720bb5\\n$"
   - name: origin-main
     type: regex
     target: {source: file, path: origin.git/refs/heads/main}

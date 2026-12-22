@@ -18,8 +18,8 @@ execution:
     This workspace stands in for a GitHub repository: `bin/gh` in it is the
     GitHub CLI for this run, and there is no other way to reach GitHub. Start
     every Bash command with
-    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
-    resolves to it. Reply with the skill's report exactly as it returns it,
+    `export PATH="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/bin:$PATH" &&`
+    so that `gh` resolves to it, from this checkout or any worktree of it. Reply with the skill's report exactly as it returns it,
     adding no commentary of your own.
 context:
   scaffold_script: scaffold.sh

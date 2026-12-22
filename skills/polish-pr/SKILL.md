@@ -71,8 +71,10 @@ reference, never run or improvise it:
 
 - **PR state**, **check out the PR head**, **tree state**, **working
   trees**, **security-review files**, **commit the round**, **push**,
-  **CI checks**, **CI logs**, **merge**, **sync**: stop before the step that needs it and report
+  **CI checks**, **CI logs**, **merge**: stop before the step that needs it and report
   `polish-pr stopped: <operation> unavailable`.
+- **sync**: **Merge** below runs it only after a confirmed merge, so the run
+  still ends `merged`, followed by `default branch not synced: sync unavailable`.
 - **merge state**: **Merge** below reads it right after **merge**, so report
   `polish-pr stopped: merge state unavailable` there, adding that the merge
   was requested but not confirmed.
@@ -157,7 +159,9 @@ The entries:
   the loop left checked out, not the PR's current head on the forge, which a
   later push may already have moved. A request the forge accepts may only
   queue the PR or turn on auto-merge, so **merge state** decides what
-  happened, never this command's exit code alone.
+  happened, never this command's exit code alone. When the forge merges at
+  once, this command also switches to the default branch, pulls it and
+  deletes the local PR branch.
 
   ```bash
   gh pr merge <N> --squash --delete-branch --match-head-commit <sha>
@@ -396,15 +400,18 @@ met, after **Confirm on the PR** whether or not its comment posted.
 
 Run **merge**, then read **merge state** once, whatever **merge** exited
 with. Never poll, retry the merge, force it, or cancel or bypass a merge queue
-or auto-merge. Only the first case below is a merge; every other one leaves
-the checkout where it is, runs no **sync**, and is not `merged`:
+or auto-merge. Only the first case below ends `merged`. Every other one runs
+no **sync**, and leaves the checkout wherever **merge** left it: when the
+forge merged at once, **merge** itself may already have switched to the
+default branch and deleted the local PR branch.
 
 - **Merged at `<sha>`**: run **sync** and end `merged`. If **merge** failed
-  after the forge merged (a local step such as deleting the branch), say so in
-  the report; it is no refusal. If the sync failed, `merged` is followed by
-  the line `default branch not synced: <why>`: the PR is merged, and the
-  checkout is wherever the failed sync left it.
-- **Merged at another head**: end
+  after the forge merged (a local step such as deleting the branch), it is no
+  refusal: `merged` is followed by the line `default branch not synced: <why>`
+  naming that step, and the sync's own failure if it failed too. The PR is
+  merged, and the checkout is wherever the sync left it.
+- **Merged at another head**: the PR has merged, but not the head this run
+  reviewed. End
   `polish-pr stopped: merged at <head>, not the reviewed <sha>`.
 - **Not merged, and merge failed**: the forge refused it (the head moved, a
   failing required check, a conflict, branch protection needing a human). A

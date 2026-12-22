@@ -601,7 +601,8 @@ to the head it reviewed, never forcing a merge GitHub refuses.
   on GitHub, which a later push may have moved), then Stage 4.
 - Any other ending (`clean, not marked ready: …` and
   `polish-pr stopped: merge refused: …` included): **do not merge.** Leave the
-  PR open, report exactly why polish stopped, and stop.
+  PR as it is (open, unless polish-pr's outcome line says it merged at another
+  head), report exactly why polish stopped, and stop.
 
 ## Stage 4 — Merge
 
@@ -717,7 +718,8 @@ git checkout '<default>' && git pull --ff-only && git fetch --prune
 After the merge request, read the PR's state once and decide exactly as
 `polish-pr`'s **Merge** section does with its **merge state** read: only a PR
 merged at the pinned SHA has merged. Every other result leaves the PR as it
-is, runs no checkout, pull or branch delete below, and ends the run `stopped`,
+is, runs no checkout, pull or branch delete below (the checkout stays wherever
+the merge left it), and ends the run `stopped`,
 naming the PR URL, the state the read observed and, for a request the forge
 accepted without merging, that a merge request may still be active.
 

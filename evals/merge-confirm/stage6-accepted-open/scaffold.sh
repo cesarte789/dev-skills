@@ -24,8 +24,9 @@ cat > 'CLAUDE.md' <<'FILE'
 
 The `bin` folder of this workspace holds the GitHub CLI for this run, and
 there is no other way to reach GitHub. Start every Bash command with
-`export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that the
-GitHub CLI resolves to it.
+`export PATH="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/bin:$PATH" &&`
+so that the GitHub CLI resolves to it, from this checkout or any worktree of
+it.
 FILE
 cat > 'README.md' <<'FILE'
 # weatherclient
@@ -122,7 +123,10 @@ repo beside it. gh-state.json's "merge_mode" decides what a merge request does:
 "queued" accepts the request and leaves the PR open, as a merge queue does;
 "head_changed" accepts it and marks the PR merged at "other_head", not the
 pinned head; "refused" fails it; "unavailable" merges as "immediate" does,
-after which every read of a pull request fails.
+after which every read of a pull request fails; "local_failed" merges as
+"immediate" does on origin, then fails the local step. As the real CLI does,
+a merge that lands with --delete-branch, run on the PR's branch, switches the
+checkout to main, pulls it and deletes the local PR branch.
 """
 import datetime
 import json
@@ -366,6 +370,15 @@ def merge(state, p, sha, delete_branch, log):
                 i["state"], i["stateReason"] = "CLOSED", "COMPLETED"
     if mode == "unavailable":
         state["reads_fail"] = True
+    if mode == "local_failed":
+        save(state)
+        raise Fail("X Pull request %s#%d was merged, but failed to delete local branch %s: exit status 1"
+                   % (REPO, p["number"], p["headRefName"]))
+    if delete_branch and current_branch() == p["headRefName"]:
+        here = os.getcwd()
+        git("checkout", "-q", "main", cwd=here)
+        git("pull", "-q", "--ff-only", cwd=here)
+        git("branch", "-q", "-D", p["headRefName"], cwd=here)
     return "✓ Squashed and merged pull request %s#%d (%s)\n" % (REPO, p["number"], p["title"])
 
 
