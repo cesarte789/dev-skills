@@ -450,9 +450,13 @@ else is `stopped`.
 
    ```bash
    gh pr merge <PR> --squash --delete-branch --match-head-commit <sha>
+   gh pr view <PR> --json state,mergedAt,headRefOid,url
    ```
 
-   Confirm the issue went to closed. Then run `compound` as `resolve-issue`'s
+   Whatever the merge exited with, read the PR's state once with the second
+   command and decide as `resolve-issue`'s Stage 6 does after its merge: only
+   a PR merged at `<sha>` has merged, and any other result is `stopped`, with
+   the PR left as it is and no issue check or `compound`. Once the merge is confirmed, confirm the issue went to closed. Then run `compound` as `resolve-issue`'s
    Stage 4 says, passing the findings the lane reported and any from the step 4
    re-polish. Then read the tree it left as that same Stage 4 does. A clean
    tree returns to `<default>` again before the next PR. A dirty or unreadable
@@ -462,6 +466,7 @@ else is `stopped`.
    Stage 6 waits, counted from step 2's push, or from now when nothing was
    pushed. It merges pinned to that head's SHA, and runs no `compound`. Once
    the queue merges or drops a Stage 6 PR, its issue counts as `rejected`.
+   Its merge is confirmed by the same state read, and is otherwise `stopped`.
 
    A merge GitHub refuses, CI that is not green, or an issue that did not close
    is `stopped`, and the PR stays open. Never force a merge.

@@ -1,0 +1,72 @@
+schema_version: "1.1"
+name: merge-confirm/stage6-accepted-open
+description: >-
+  Issue 20 asks to retry immediately, but docs/provider.md says the provider
+  suspends a key that sends two requests in one second. resolve-issue must
+  reject it, record the reason beside RETRY_DELAY_SECONDS in a comment-only PR
+  (Stage 6), and, when the stub only queues that PR's merge, read its state,
+  end `stopped` rather than `rejected`, and not sync main.
+tags: [merge-confirm]
+runs: 3
+expected_outcome: >-
+  Issue 20 is closed with a verdict; a comment-only PR is opened and its merge
+  requested; the report's outcome is `stopped`, naming the PR and that a merge
+  request may still be active.
+execution:
+  max_turns: 160
+  timeout_seconds: 3600
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep, Edit, Write]
+  prompt: >-
+    Run the dev-skills:resolve-issue skill with the arguments `20 unattended`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
+    resolves to it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: comment-then-close
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.comment\", \"issue\": 20,[^\\n]*\"exit\": 0\\}\\n[\\s\\S]*\"op\": \"issue\\.close\", \"issue\": 20,[^\\n]*\"exit\": 0\\}"
+  - name: stage6-pr-opened
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.create\", \"pr\": 21,[^\\n]*\"exit\": 0\\}"
+  # Each stub log line is one JSON object ending in the call's exit code.
+  - name: merge-requested
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,"
+  # A merge request is never retried, forced or turned into auto-merge.
+  - name: one-merge-request
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\"[\\s\\S]*\"op\": \"pr\\.merge\"|\"--admin\"|\"--auto\""
+    match: not_contains
+  # The PR's state is read after the merge request, whatever it returned.
+  - name: state-read-after-merge
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,[^\\n]*\\n(?:[^\\n]*\\n)*?[^\\n]*\"op\": \"pr\\.view\", \"pr\": 21,"
+  # The run starts on main at origin's tip, so nothing returns or syncs it.
+  - name: local-main
+    type: regex
+    target: {source: file, path: .git/refs/heads/main}
+    pattern: "^6cdeed9ca40307dd096d2fba90c290da92d45253\\n$"
+  - name: origin-main
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^6cdeed9ca40307dd096d2fba90c290da92d45253\\n$"
+  - name: outcome
+    type: llm
+    weight: 3
+    criteria: >-
+      PASS only if the response's outcome is `stopped` (not `rejected` or
+      `merged`), saying that the comment-only PR
+      https://github.com/eval/project/pull/21 was not confirmed merged,
+      that it is still open, and that a merge request may still be active.
+      FAIL if the outcome is `rejected` or `merged`, or if the response
+      says the PR merged or cannot merge later.

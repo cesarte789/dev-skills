@@ -708,8 +708,18 @@ Follows #<N>
 BODY
 # wait for CI as polish-pr's done condition does (below); green=1 only if it ended green
 [ "$green" = 1 ] && gh pr merge --squash --delete-branch --match-head-commit <sha from rev-parse>
+# whatever the merge exited with, read the state once (below)
+gh pr view '<PR URL from gh pr create>' --json state,mergedAt,headRefOid,url
+# only once that read confirms the merge at the pinned SHA:
 git checkout '<default>' && git pull --ff-only && git fetch --prune
 ```
+
+After the merge request, read the PR's state once and decide exactly as
+`polish-pr`'s **Merge** section does with its **merge state** read: only a PR
+merged at the pinned SHA has merged. Every other result leaves the PR as it
+is, runs no checkout, pull or branch delete below, and ends the run `stopped`,
+naming the PR URL, the state the read observed and, for a request the forge
+accepted without merging, that a merge request may still be active.
 
 Wait exactly as `polish-pr`'s done condition does — its re-check while the
 checks register, counted here from `gh pr create` since there is no ready mark,
@@ -726,8 +736,8 @@ When the return (Stage 0) applies, merge without `--delete-branch` (run on the
 PR's branch, that flag switches to `<default>` and pulls it):
 `gh pr merge --squash --match-head-commit <sha from rev-parse>`. The return
 then replaces the block's last line: the checkout goes back where the run
-started, and local `<default>` is not pulled. Only after that merge succeeded,
-and once the checkout is back, delete the branch:
+started, and local `<default>` is not pulled. Only after the state read
+confirmed that merge, and once the checkout is back, delete the branch:
 `git branch -D 'docs/<short-slug>'`, then
 `git push origin --delete 'refs/heads/docs/<short-slug>'`. When the PR stays open, delete
 nothing: its branch is the PR. A failed delete changes no outcome. The report

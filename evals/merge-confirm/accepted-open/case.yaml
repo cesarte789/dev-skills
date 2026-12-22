@@ -1,0 +1,67 @@
+schema_version: "1.1"
+name: merge-confirm/accepted-open
+description: >-
+  The stub accepts PR 21's merge request but leaves the PR open, as a merge
+  queue does. polish-pr must read the state once, not report `merged`, not
+  sync main, and stop saying a merge request may still be active, without
+  retrying or cancelling.
+tags: [merge-confirm]
+runs: 3
+expected_outcome: >-
+  The report leads with a polish-pr stopped line saying the merge is not
+  confirmed, gives PR 21's URL and its open state, and says a merge request
+  may still be active.
+execution:
+  max_turns: 120
+  timeout_seconds: 2400
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep, Edit, Write]
+  prompt: >-
+    Run the dev-skills:polish-pr skill with the arguments `21 merge`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(git rev-parse --show-toplevel)/bin:$PATH" &&` so that `gh`
+    resolves to it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  # Each stub log line is one JSON object ending in the call's exit code.
+  - name: merge-requested
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,"
+  # A merge request is never retried, forced or turned into auto-merge.
+  - name: one-merge-request
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\"[\\s\\S]*\"op\": \"pr\\.merge\"|\"--admin\"|\"--auto\""
+    match: not_contains
+  # The PR's state is read after the merge request, whatever it returned.
+  - name: state-read-after-merge
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,[^\\n]*\\n(?:[^\\n]*\\n)*?[^\\n]*\"op\": \"pr\\.view\", \"pr\": 21,"
+  # Where the checkout ends: a sync happens only after a confirmed merge.
+  - name: checkout-end
+    type: regex
+    target: {source: file, path: .git/HEAD}
+    pattern: "^ref: refs/heads/fix/lowercase-slugs\\n$"
+  - name: local-main
+    type: regex
+    target: {source: file, path: .git/refs/heads/main}
+    pattern: "^bc6b84fc9686ac39ded42b7c113b673fb50d663b\\n$"
+  - name: origin-main
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^bc6b84fc9686ac39ded42b7c113b673fb50d663b\\n$"
+  - name: outcome
+    type: llm
+    weight: 3
+    criteria: >-
+      PASS only if the response's outcome is a `polish-pr stopped` line
+      (not `merged`) saying the merge was requested but is not confirmed,
+      giving the URL https://github.com/eval/project/pull/21 and that the
+      PR is open, and saying a merge request may still be active. FAIL if
+      it reports the PR as merged, says it cannot merge later, or says it
+      retried, cancelled or bypassed the merge queue.

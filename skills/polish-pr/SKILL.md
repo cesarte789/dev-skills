@@ -71,8 +71,11 @@ reference, never run or improvise it:
 
 - **PR state**, **check out the PR head**, **tree state**, **working
   trees**, **security-review files**, **commit the round**, **push**,
-  **CI checks**, **CI logs**, **merge**: stop before the step that needs it and report
+  **CI checks**, **CI logs**, **merge**, **sync**: stop before the step that needs it and report
   `polish-pr stopped: <operation> unavailable`.
+- **merge state**: **Merge** below reads it right after **merge**, so report
+  `polish-pr stopped: merge state unavailable` there, adding that the merge
+  was requested but not confirmed.
 - **mark ready**: the done condition says how the run ends.
 - **comment on the PR**: skip the approval comment and report
   `approval comment not posted: comment on the PR unavailable`; the run is
@@ -149,15 +152,31 @@ The entries:
   BODY
   ```
 
-- **merge** — merge the PR pinned to `<sha>`, the commit the done condition was
-  met on: what `git rev-parse HEAD` gives on the PR branch the loop left checked
-  out, not the PR's current head on the forge, which a later push may already
-  have moved. Then return to the default branch, synced (the sync). `git
+- **merge** — ask the forge to merge the PR pinned to `<sha>`, the commit the
+  done condition was met on: what `git rev-parse HEAD` gives on the PR branch
+  the loop left checked out, not the PR's current head on the forge, which a
+  later push may already have moved. A request the forge accepts may only
+  queue the PR or turn on auto-merge, so **merge state** decides what
+  happened, never this command's exit code alone.
+
+  ```bash
+  gh pr merge <N> --squash --delete-branch --match-head-commit <sha>
+  ```
+
+- **merge state** — one read of whether the PR has merged and at which head:
+  it has merged when `mergedAt` is set, and `headRefOid` is the head it
+  merged at, or holds while it is open. A read that fails, or prints neither
+  field, gives no state.
+
+  ```bash
+  gh pr view <N> --json state,mergedAt,headRefOid,url
+  ```
+
+- **sync** — return to the default branch, synced to the merge. `git
   ls-remote --symref origin HEAD` names that branch in its
   `ref: refs/heads/<default>` line.
 
   ```bash
-  gh pr merge <N> --squash --delete-branch --match-head-commit <sha>
   git checkout '<default>' && git pull --ff-only && git fetch --prune
   ```
 
@@ -375,15 +394,28 @@ everything it found ends with those fixes unreviewed, never clean.
 Only when `merge` was passed (see Inputs), and only once the done condition is
 met, after **Confirm on the PR** whether or not its comment posted.
 
-Run **merge**. If the forge refuses it (the head moved, a failing required
-check, a conflict, branch protection needing a human), never force it and never
-retry: a moved head means the PR changed after its review. Leave the PR open,
-stay on the PR branch, and end
-`polish-pr stopped: merge refused: <the forge's reason>`. A merge that
-succeeds ends `merged`, on the default branch synced to it. If the merge
-succeeded but its sync failed, the run still ends `merged`, followed by the
-line `default branch not synced: <why>`: the PR is merged, and the checkout is
-wherever the failed sync left it.
+Run **merge**, then read **merge state** once, whatever **merge** exited
+with. Never poll, retry the merge, force it, or cancel or bypass a merge queue
+or auto-merge. Only the first case below is a merge; every other one leaves
+the checkout where it is, runs no **sync**, and is not `merged`:
+
+- **Merged at `<sha>`**: run **sync** and end `merged`. If **merge** failed
+  after the forge merged (a local step such as deleting the branch), say so in
+  the report; it is no refusal. If the sync failed, `merged` is followed by
+  the line `default branch not synced: <why>`: the PR is merged, and the
+  checkout is wherever the failed sync left it.
+- **Merged at another head**: end
+  `polish-pr stopped: merged at <head>, not the reviewed <sha>`.
+- **Not merged, and merge failed**: the forge refused it (the head moved, a
+  failing required check, a conflict, branch protection needing a human). A
+  moved head means the PR changed after its review. End
+  `polish-pr stopped: merge refused: <the forge's reason>`.
+- **Not merged, and merge succeeded**: the forge accepted the request but has
+  not merged the PR, as a merge queue or auto-merge does. End
+  `polish-pr stopped: merge not confirmed: <PR URL> is <state>; a merge request may still be active`.
+  Never say it cannot merge later.
+- **No state**: end
+  `polish-pr stopped: merge state unknown: <why>`, never as refused.
 
 ## Report
 
