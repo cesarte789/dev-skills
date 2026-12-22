@@ -170,8 +170,8 @@ The entries:
 - **merge state** — one read of whether the PR has merged and at which head:
   it has merged when `mergedAt` is set, and `headRefOid` is the head it
   merged at, or holds while it is open. A REST stand-in reads the same from
-  the pull request's `merged_at` and `head.sha`. A read that fails, or gives
-  neither the merge time field nor the head field, gives no state.
+  the pull request's `merged_at` and `head.sha`. A read that fails, or lacks
+  the head field, gives no state.
 
   ```bash
   gh pr view <N> --json state,mergedAt,headRefOid,url

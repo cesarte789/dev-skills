@@ -618,8 +618,9 @@ compound step still runs.
 
 **Then compound** — only after a confirmed merge, and only when a polish round
 fixed a finding: run the **compound** skill on the merged PR, passing the
-findings `polish-pr` reported as fixed or dismissed per round. It polishes and
-merges, or leaves open and says why, its own guard PRs: never polish or merge one here. Its
+findings `polish-pr` reported as fixed or dismissed per round. It polishes
+and merges its own guard PRs, or reports why one did not merge: never polish
+or merge one here. Its
 own result changes no outcome. Afterwards, read the tree it left:
 
 ```bash
