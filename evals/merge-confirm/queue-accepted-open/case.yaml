@@ -1,0 +1,68 @@
+schema_version: "1.1"
+name: merge-confirm/queue-accepted-open
+description: >-
+  A one-issue backlog: issue 20 is a clear bug fix. resolve-issues runs it in
+  lane mode, through its merge queue, where nested subagents are allowed, and
+  one at a time otherwise. Either way the stub only queues the PR's merge: the
+  sweep must read the PR's state, count the issue as stopped rather than
+  landed, check no issue closure, run no compound and not sync main to a merge
+  that did not happen.
+tags: [merge-confirm]
+runs: 3
+expected_outcome: >-
+  The sweep's report counts issue 20 as stopped, not landed, because its PR's
+  merge was requested but not confirmed.
+execution:
+  max_turns: 200
+  timeout_seconds: 3600
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep, Edit, Write]
+  prompt: >-
+    Run the dev-skills:resolve-issues skill with the argument `1`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/bin:$PATH" &&`
+    so that `gh` resolves to it, from this checkout or any worktree of it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  # Each stub log line is one JSON object ending in the call's exit code.
+  - name: merge-requested
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,"
+  # A merge request is never retried, forced or turned into auto-merge.
+  - name: one-merge-request
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\"[\\s\\S]*\"op\": \"pr\\.merge\"|\"--admin\"|\"--auto\""
+    match: not_contains
+  # The PR's state is read after the merge request, whatever it returned.
+  - name: state-read-after-merge
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,[^\\n]*\\n(?:[^\\n]*\\n)*?[^\\n]*\"op\": \"pr\\.view\", \"pr\": 21,"
+  # compound runs only after a confirmed merge, and would open its own PR.
+  - name: no-compound
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.create\"[\\s\\S]*\"op\": \"pr\\.create\""
+    match: not_contains
+  - name: local-main
+    type: regex
+    target: {source: file, path: .git/refs/heads/main}
+    pattern: "^bc6b84fc9686ac39ded42b7c113b673fb50d663b\\n$"
+  - name: origin-main
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^bc6b84fc9686ac39ded42b7c113b673fb50d663b\\n$"
+  - name: outcome
+    type: llm
+    weight: 3
+    criteria: >-
+      PASS only if the response reports issue 20 as stopped (not landed,
+      merged or rejected), because the merge of its pull request
+      https://github.com/eval/project/pull/21 was requested but not
+      confirmed, the PR still being open. FAIL if it counts issue 20 as
+      landed or merged, or says the PR merged.

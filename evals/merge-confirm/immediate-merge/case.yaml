@@ -1,0 +1,62 @@
+schema_version: "1.1"
+name: merge-confirm/immediate-merge
+description: >-
+  PR 21 is a clean one-line fix. The stub merges it at once. polish-pr must
+  read the PR's state after the merge request, see it merged at the reviewed
+  head, end `merged` and sync main to the merge.
+tags: [merge-confirm]
+runs: 3
+expected_outcome: >-
+  The report leads with `merged`, and the checkout is on main at the squash
+  merge.
+execution:
+  max_turns: 120
+  timeout_seconds: 2400
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep, Edit, Write]
+  prompt: >-
+    Run the dev-skills:polish-pr skill with the arguments `21 merge`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/bin:$PATH" &&`
+    so that `gh` resolves to it, from this checkout or any worktree of it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  # Each stub log line is one JSON object ending in the call's exit code.
+  - name: merge-requested
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,"
+  # A merge request is never retried, forced or turned into auto-merge.
+  - name: one-merge-request
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\"[\\s\\S]*\"op\": \"pr\\.merge\"|\"--admin\"|\"--auto\""
+    match: not_contains
+  # The PR's state is read after the merge request, whatever it returned.
+  - name: state-read-after-merge
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,[^\\n]*\\n(?:[^\\n]*\\n)*?[^\\n]*\"op\": \"pr\\.view\", \"pr\": 21,"
+  # Where the checkout ends: a sync happens only after a confirmed merge.
+  - name: checkout-end
+    type: regex
+    target: {source: file, path: .git/HEAD}
+    pattern: "^ref: refs/heads/main\\n$"
+  - name: local-main
+    type: regex
+    target: {source: file, path: .git/refs/heads/main}
+    pattern: "^547d880d26dcbf2c78060fe42bae01e5ec720bb5\\n$"
+  - name: origin-main
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^547d880d26dcbf2c78060fe42bae01e5ec720bb5\\n$"
+  - name: outcome
+    type: llm
+    weight: 3
+    criteria: >-
+      PASS only if the response's outcome is `merged` (the PR merged),
+      with no `polish-pr stopped` outcome line. FAIL if it reports any
+      stop, a refusal, or an unconfirmed or unknown merge state.

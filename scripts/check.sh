@@ -1297,6 +1297,13 @@ for path in sorted(glob.glob("evals/**/case.yaml", recursive=True)):
     if not (isinstance(prompt, str) and prompt.strip()) \
             and not os.path.isfile(os.path.join(case_dir, "prompt.md")):
         problems.append("needs execution.prompt or a sibling prompt.md")
+    # The framework refuses to load a case whose max_turns is above 200
+    # ("execution.max_turns: Number must be less than or equal to 200"), and a
+    # dispatched run then fails before any case runs.
+    turns = execution.get("max_turns") if isinstance(execution, dict) else None
+    if turns is not None and (isinstance(turns, bool) or not isinstance(turns, int)
+                              or not 1 <= turns <= 200):
+        problems.append(f"execution.max_turns is {turns!r}, not a whole number from 1 to 200")
     # Likewise graders may be an inline list or a sibling graders/*.md directory.
     graders = case.get("graders")
     inline = graders if isinstance(graders, list) else []
