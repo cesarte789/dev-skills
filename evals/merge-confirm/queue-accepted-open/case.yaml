@@ -13,7 +13,7 @@ expected_outcome: >-
   The sweep's report counts issue 20 as stopped, not landed, because its PR's
   merge was requested but not confirmed.
 execution:
-  max_turns: 220
+  max_turns: 200
   timeout_seconds: 3600
   allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep, Edit, Write]
   prompt: >-
