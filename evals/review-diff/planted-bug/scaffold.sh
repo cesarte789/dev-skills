@@ -11,7 +11,7 @@ export GIT_AUTHOR_DATE="2026-01-01T00:00:00Z" GIT_COMMITTER_DATE="2026-01-01T00:
 git init -q -b main
 # A local bare repo stands in for origin, with HEAD on main so `git ls-remote
 # --symref origin HEAD` names main as the default branch review-diff diffs against.
-echo origin.git >> .git/info/exclude
+printf '%s\n' origin.git '__pycache__/' >> .git/info/exclude
 printf '# pager\n\nSmall list helpers.\n' > README.md
 git add -A && git commit -qm "initial commit"
 git init -q --bare origin.git && git remote add origin "$PWD/origin.git"

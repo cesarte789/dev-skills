@@ -14,7 +14,7 @@ export GIT_DEFAULT_REF_FORMAT=files
 export GIT_AUTHOR_DATE="2026-01-01T00:00:00Z" GIT_COMMITTER_DATE="2026-01-01T00:00:00Z"
 git init -q -b main
 # The stub, its state and log, and the bare origin stay out of every commit.
-printf '%s\n' origin.git bin/ gh-state.json gh-calls.log >> .git/info/exclude
+printf '%s\n' origin.git bin/ gh-state.json gh-calls.log '__pycache__/' >> .git/info/exclude
 cat > 'README.md' <<'FILE'
 # textutil
 
