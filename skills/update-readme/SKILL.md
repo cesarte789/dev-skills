@@ -191,13 +191,15 @@ head it reviewed once CI is green on its latest push.
   report the failure and end the run there. (A stand-in for its **merge** may
   delete no branch, which step 0's per-run branch name leaves harmless.)
 - **Any other ending** (`clean, not marked ready: …` and
-  `polish-pr stopped: merge refused: …` included): the PR stays open; never
-  merge or force it here. Stay on the PR branch polish left checked out, and
-  report why, quoting polish-pr's outcome line.
+  `polish-pr stopped: merge refused: …` included): never merge or force it
+  here. Give the PR's state only as polish-pr's outcome line does: a stop
+  after a merge request can leave it merged, queued or unknown. Stay where
+  polish left the checkout, and report why, quoting that line.
 
 ## Report
 
-Lead with the outcome: `merged`, `left open: <why>`, `updated in place on
+Lead with the outcome: `merged`,
+`not merged by this run: <polish-pr's outcome line>`, `updated in place on
 <branch>`, `stopped: unsaved local work`, or that nothing was stale and
 nothing changed (then delete the branch step 0 created and return to where the
 run started). Then the PR URL, how

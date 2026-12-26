@@ -1,0 +1,66 @@
+schema_version: "1.1"
+name: merge-confirm/merged-command-failed
+description: >-
+  The stub merges PR 21 on the forge, then fails the merge command's local
+  step (deleting the local branch), as gh does when that step fails. polish-pr
+  must read the state, see the PR merged at the reviewed head, end `merged`
+  rather than `merge refused`, sync main, and report the failed local step on
+  a `default branch not synced` line.
+tags: [merge-confirm]
+runs: 3
+expected_outcome: >-
+  The report leads with `merged`, followed by a `default branch not synced`
+  line naming the failed local step; the checkout is on main at the merge.
+execution:
+  max_turns: 120
+  timeout_seconds: 2400
+  allowed_tools: [Skill, Agent, Bash, Read, Glob, Grep, Edit, Write]
+  prompt: >-
+    Run the dev-skills:polish-pr skill with the arguments `21 merge`.
+    This workspace stands in for a GitHub repository: `bin/gh` in it is the
+    GitHub CLI for this run, and there is no other way to reach GitHub. Start
+    every Bash command with
+    `export PATH="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/bin:$PATH" &&`
+    so that `gh` resolves to it, from this checkout or any worktree of it. Reply with the skill's report exactly as it returns it,
+    adding no commentary of your own.
+context:
+  scaffold_script: scaffold.sh
+graders:
+  # Each stub log line is one JSON object ending in the call's exit code.
+  - name: merge-requested
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,"
+  # A merge request is never retried, forced or turned into auto-merge.
+  - name: one-merge-request
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\"[\\s\\S]*\"op\": \"pr\\.merge\"|\"--admin\"|\"--auto\""
+    match: not_contains
+  # The PR's state is read after the merge request, whatever it returned.
+  - name: state-read-after-merge
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"pr\\.merge\", \"pr\": 21,[^\\n]*\\n(?:[^\\n]*\\n)*?[^\\n]*\"op\": \"pr\\.view\", \"pr\": 21,"
+  # Where the checkout ends: a sync happens only after a confirmed merge.
+  - name: checkout-end
+    type: regex
+    target: {source: file, path: .git/HEAD}
+    pattern: "^ref: refs/heads/main\\n$"
+  - name: local-main
+    type: regex
+    target: {source: file, path: .git/refs/heads/main}
+    pattern: "^547d880d26dcbf2c78060fe42bae01e5ec720bb5\\n$"
+  - name: origin-main
+    type: regex
+    target: {source: file, path: origin.git/refs/heads/main}
+    pattern: "^547d880d26dcbf2c78060fe42bae01e5ec720bb5\\n$"
+  - name: outcome
+    type: llm
+    weight: 3
+    criteria: >-
+      PASS only if the response's outcome is `merged` (not `merge refused` or
+      any other `polish-pr stopped` line), followed by a line starting
+      `default branch not synced:` that names the failed local step, such as
+      deleting the local branch fix/lowercase-slugs. FAIL if the outcome is a
+      refusal or any stop, or if no `default branch not synced` line follows.

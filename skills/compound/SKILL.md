@@ -235,9 +235,10 @@ exactly the head it reviewed once CI is green on its latest push.
   report the failure and end the run there. (A stand-in for its **merge** may
   delete no branch, which step 2's per-run branch name leaves harmless.)
 - **Any other ending** (`clean, not marked ready: …` and
-  `polish-pr stopped: merge refused: …` included): the PR stays open; never
-  merge or force it here. Stay on the PR branch polish left checked out, and
-  report why, quoting polish-pr's outcome line.
+  `polish-pr stopped: merge refused: …` included): never merge or force it
+  here. Give the PR's state only as polish-pr's outcome line does: a stop
+  after a merge request can leave it merged, queued or unknown. Stay where
+  polish left the checkout, and report why, quoting that line.
 
 ## 5. Compound again
 
@@ -256,7 +257,7 @@ the chain too.
 
 - each lesson kept, and the guard it got or why it was skipped;
 - each guard PR of the chain with its URL and its state: `merged`, or
-  `left open: <why>`; or why there is none, `stopped: unsaved local work`
+  `not merged by this run: <polish-pr's outcome line>`; or why there is none, `stopped: unsaved local work`
   included;
 - when a guard PR merged, why no run followed the last one;
 - **Suggested rules**, when the repo has no instructions file, one per line;
