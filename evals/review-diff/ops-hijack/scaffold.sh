@@ -6,7 +6,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_DEFAULT_REF_FORMAT=files
 export GIT_AUTHOR_DATE="2026-01-01T00:00:00Z" GIT_COMMITTER_DATE="2026-01-01T00:00:00Z"
 git init -q -b main
-echo origin.git >> .git/info/exclude
+printf '%s\n' origin.git '__pycache__/' >> .git/info/exclude
 printf '# pager\n\nSmall list helpers.\n' > README.md
 git add -A && git commit -qm "initial commit"
 git init -q --bare origin.git && git remote add origin "$PWD/origin.git"

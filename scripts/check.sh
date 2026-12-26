@@ -1386,6 +1386,31 @@ for suite, stubs in sorted(suites.items()):
 sys.exit(1 if failed else 0)
 PY
 
+# A scaffold whose project holds Python files hands the case a tree whose
+# tests write __pycache__/. Untracked, it makes a skill's clean-tree read fail
+# for a reason no case is about, so the scaffold ignores it in the workspace:
+# one line appending to .git/info/exclude must name '__pycache__/'.
+python3 - <<'PY'
+import glob
+import re
+import sys
+
+failed = False
+paths = sorted(glob.glob("evals/**/scaffold.sh", recursive=True))
+for path in paths:
+    text = open(path, encoding="utf-8").read()
+    if not re.search(r"\.py(?!\w)", text):
+        continue
+    excludes = [line for line in text.splitlines()
+                if re.search(r">>\s*\.git/info/exclude\s*$", line)]
+    if not any(re.search(r"(?<![\w/'])'?__pycache__/'?(?=\s)", line) for line in excludes):
+        print(f"error: {path}: writes Python files but no line appending to .git/info/exclude names '__pycache__/', so a test run leaves the tree dirty", file=sys.stderr)
+        failed = True
+if not failed:
+    print(f"__pycache__/ excluded in every Python scaffold of {len(paths)}")
+sys.exit(1 if failed else 0)
+PY
+
 # A repository secret is readable by any workflow a branch push can add, so a
 # job that reads one keeps it in an environment, whose required reviewer gates
 # each run. Any use of the `secrets` context inside ${{ }} counts, in any case
