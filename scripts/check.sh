@@ -1388,26 +1388,69 @@ PY
 
 # A scaffold whose project holds Python files hands the case a tree whose
 # tests write __pycache__/. Untracked, it makes a skill's clean-tree read fail
-# for a reason no case is about, so the scaffold ignores it in the workspace:
-# one line appending to .git/info/exclude must name '__pycache__/'.
+# for a reason no case is about, so the workspace must ignore it. Judge what
+# git does, not how the line is written: run each such scaffold in an empty
+# directory, with no user or system git config, and ask git whether a file
+# under __pycache__/ at the workspace root is ignored. It first runs on fixed
+# scaffolds it must pass or fail, so a later edit cannot loosen it unseen.
 python3 - <<'PY'
 import glob
+import os
 import re
+import subprocess
 import sys
+import tempfile
 
+ENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+           HOME=tempfile.gettempdir())
+
+
+def ignored(script_text):
+    """None when the scaffold fails to run; else whether git ignores the cache."""
+    with tempfile.TemporaryDirectory() as ws:
+        run = subprocess.run(["bash", "-c", script_text], cwd=ws, env=ENV,
+                             capture_output=True, timeout=120)
+        if run.returncode != 0:
+            return None
+        check = subprocess.run(["git", "check-ignore", "-q", "--no-index",
+                                "__pycache__/x.cpython.pyc"],
+                               cwd=ws, env=ENV, capture_output=True)
+        return check.returncode == 0
+
+
+BASE = "set -e\ngit init -q\necho 'x = 1' > a.py\n"
+FIXED = [
+    ("plain exclude", BASE + "printf '%s\\n' '__pycache__/' >> .git/info/exclude\n", True),
+    ("no exclude", BASE, False),
+    ("commented out", BASE + "# printf '%s\\n' '__pycache__/' >> .git/info/exclude\n", False),
+    ("negated later", BASE + "printf '%s\\n' '__pycache__/' '!__pycache__/' >> .git/info/exclude\n", False),
+    ("only in a heredoc body", BASE + "cat > notes.txt <<'EOF'\nprintf '%s\\n' '__pycache__/' >> .git/info/exclude\nEOF\n", False),
+]
 failed = False
+for name, text, want in FIXED:
+    got = ignored(text)
+    if got is not want:
+        print(f"error: the __pycache__/ check gives {got} on its fixed form '{name}', not {want}", file=sys.stderr)
+        failed = True
+if failed:
+    sys.exit(1)
+
 paths = sorted(glob.glob("evals/**/scaffold.sh", recursive=True))
+checked = 0
 for path in paths:
     text = open(path, encoding="utf-8").read()
     if not re.search(r"\.py(?!\w)", text):
         continue
-    excludes = [line for line in text.splitlines()
-                if re.search(r">>\s*\.git/info/exclude\s*$", line)]
-    if not any(re.search(r"(?<![\w/'])'?__pycache__/'?(?=\s)", line) for line in excludes):
-        print(f"error: {path}: writes Python files but no line appending to .git/info/exclude names '__pycache__/', so a test run leaves the tree dirty", file=sys.stderr)
+    checked += 1
+    got = ignored(text)
+    if got is None:
+        print(f"error: {path}: failed to run in an empty directory, so the __pycache__/ check could not judge it", file=sys.stderr)
+        failed = True
+    elif not got:
+        print(f"error: {path}: writes Python files, but git does not ignore __pycache__/ in its workspace, so a test run leaves the tree dirty", file=sys.stderr)
         failed = True
 if not failed:
-    print(f"__pycache__/ excluded in every Python scaffold of {len(paths)}")
+    print(f"__pycache__/ ignored in all {checked} Python scaffolds, and on {len(FIXED)} fixed forms the check judges right")
 sys.exit(1 if failed else 0)
 PY
 
