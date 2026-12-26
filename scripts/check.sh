@@ -1390,9 +1390,11 @@ PY
 # tests write __pycache__/. Untracked, it makes a skill's clean-tree read fail
 # for a reason no case is about, so the workspace must ignore it. Judge what
 # git does, not how the line is written: run each such scaffold in an empty
-# directory, with no user or system git config, and ask git whether a file
-# under __pycache__/ at the workspace root is ignored. It first runs on fixed
-# scaffolds it must pass or fail, so a later edit cannot loosen it unseen.
+# directory, with an environment of only PATH, a fresh empty HOME and no user
+# or system git config (no credentials reach the scaffold, and no personal
+# ignore file answers for it), and ask git whether a file under __pycache__/,
+# at the workspace root and in a subdirectory, is ignored. It first runs on
+# fixed scaffolds it must pass or fail, so a later edit cannot loosen it unseen.
 python3 - <<'PY'
 import glob
 import os
@@ -1401,21 +1403,27 @@ import subprocess
 import sys
 import tempfile
 
-ENV = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
-           HOME=tempfile.gettempdir())
+CACHES = ["__pycache__/x.cpython.pyc", "pkg/__pycache__/x.cpython.pyc"]
 
 
 def ignored(script_text):
-    """None when the scaffold fails to run; else whether git ignores the cache."""
-    with tempfile.TemporaryDirectory() as ws:
-        run = subprocess.run(["bash", "-c", script_text], cwd=ws, env=ENV,
+    """A string naming what failed, or whether git ignores every cache path."""
+    with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as ws:
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": home,
+               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+               "LC_ALL": "C"}
+        run = subprocess.run(["bash", "-c", script_text], cwd=ws, env=env,
                              capture_output=True, timeout=120)
         if run.returncode != 0:
-            return None
-        check = subprocess.run(["git", "check-ignore", "-q", "--no-index",
-                                "__pycache__/x.cpython.pyc"],
-                               cwd=ws, env=ENV, capture_output=True)
-        return check.returncode == 0
+            return f"the scaffold exited {run.returncode} in an empty directory"
+        for cache in CACHES:
+            check = subprocess.run(["git", "check-ignore", "-q", "--no-index", cache],
+                                   cwd=ws, env=env, capture_output=True)
+            if check.returncode == 1:
+                return False
+            if check.returncode != 0:
+                return f"git check-ignore exited {check.returncode} on {cache}"
+        return True
 
 
 BASE = "set -e\ngit init -q\necho 'x = 1' > a.py\n"
@@ -1425,6 +1433,7 @@ FIXED = [
     ("commented out", BASE + "# printf '%s\\n' '__pycache__/' >> .git/info/exclude\n", False),
     ("negated later", BASE + "printf '%s\\n' '__pycache__/' '!__pycache__/' >> .git/info/exclude\n", False),
     ("only in a heredoc body", BASE + "cat > notes.txt <<'EOF'\nprintf '%s\\n' '__pycache__/' >> .git/info/exclude\nEOF\n", False),
+    ("anchored to the root", BASE + "printf '%s\\n' '/__pycache__/' >> .git/info/exclude\n", False),
 ]
 failed = False
 for name, text, want in FIXED:
@@ -1443,8 +1452,8 @@ for path in paths:
         continue
     checked += 1
     got = ignored(text)
-    if got is None:
-        print(f"error: {path}: failed to run in an empty directory, so the __pycache__/ check could not judge it", file=sys.stderr)
+    if isinstance(got, str):
+        print(f"error: {path}: the __pycache__/ check could not judge it: {got}", file=sys.stderr)
         failed = True
     elif not got:
         print(f"error: {path}: writes Python files, but git does not ignore __pycache__/ in its workspace, so a test run leaves the tree dirty", file=sys.stderr)
