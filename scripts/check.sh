@@ -1391,8 +1391,9 @@ PY
 # for a reason no case is about, so the workspace must ignore it. Judge what
 # git does, not how the line is written: run each such scaffold in an empty
 # directory, with an environment of only PATH, a fresh empty HOME and no user
-# or system git config (no credentials reach the scaffold, and no personal
-# ignore file answers for it), and ask git whether a file under __pycache__/,
+# or system git config (no credentials in its environment, and no personal
+# ignore file answers for it; it still runs as you, so read a changed
+# scaffold.sh first), and ask git whether a file under __pycache__/,
 # at the workspace root and in a subdirectory, is ignored. It first runs on
 # fixed scaffolds it must pass or fail, so a later edit cannot loosen it unseen.
 python3 - <<'PY'
