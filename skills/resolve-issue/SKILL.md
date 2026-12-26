@@ -694,15 +694,22 @@ condition that would flip it, if any; never what the code does.
 **Land it** as a comment-only PR — no change escapes a PR:
 
 ```bash
+# first, before the branch: the tree must be clean (below)
+git status --porcelain --untracked-files=normal --ignore-submodules=none
 git fetch origin --quiet && git checkout -b docs/<short-slug> 'refs/remotes/origin/<default>'
-# add the comment(s)
-# verify: only the files you meant to annotate; a failed read stops the run
-git status --short --untracked-files=normal --ignore-submodules=none
-git diff             # verify: comments only
-git add -A && git commit -F - <<'MSG'
+git rev-parse --verify 'HEAD^{commit}'   # record it as <base>
+# add the comment(s), then stage them
+git add -A
+git write-tree                           # record it as <staged>
+# verify: only the files you meant to annotate, comments only
+git diff --no-relative --no-ext-diff --no-textconv --ignore-submodules=none --name-status '<base>' '<staged>'
+git diff --no-relative --no-ext-diff --no-textconv --ignore-submodules=none '<base>' '<staged>'
+git commit -F - <<'MSG'
 docs: <what the comment records>
 MSG
-git rev-parse HEAD   # the commit you verified: pin the merge to it
+git rev-parse HEAD   # the commit to pin the merge to
+# verify again, before the push: the commit against <base>
+git diff --no-relative --no-ext-diff --no-textconv --ignore-submodules=none '<base>' 'HEAD'
 git push -u origin docs/<short-slug>
 gh pr create --title 'docs: <what the comment records>' --body-file - <<'BODY'
 <summary>
@@ -716,6 +723,20 @@ gh pr view '<PR URL from gh pr create>' --json state,mergedAt,headRefOid,url
 # only once that read confirms the merge at the pinned SHA:
 git checkout '<default>' && git pull --ff-only && git fetch --prune
 ```
+
+**Check what lands.** Run the first command before anything else in this
+stage. When it lists anything, untracked files included, or fails, **stop**
+with outcome `stopped`, naming the paths or the error and that Stage 5 already
+closed the issue. Create no branch and touch nothing: the files may be a
+person's, and `git add -A` would carry them into a PR no one reviews. Record
+the SHA the branch starts at as `<base>`, and the tree `git write-tree` prints,
+everything staged, as `<staged>`. The two reads of `<staged>` against `<base>`,
+and the read of the commit against `<base>`, must each show only the comment edits you made, in
+only the files you meant to annotate. When any of them is empty, fails or shows
+anything else, or you cannot tell, **stop** before the push with outcome
+`stopped`, naming the paths and that Stage 5 already closed the issue. Leave
+the branch, the index and any commit as they are; the return (Stage 0) then
+runs as it says.
 
 After the merge request, read the PR's state once and decide exactly as
 `polish-pr`'s **Merge** section does with its **merge state** read: only a PR
@@ -732,7 +753,7 @@ its `gh pr checks` poll, and its rule that a head whose checks are all
 green: CI is this PR's only gate. A failed check, no checks (required checks a
 path filter skips included), or a merge GitHub blocks leaves the PR open and
 the run `stopped`; never force the merge. The pin, as in `polish-pr`'s merge,
-keeps a push that lands after `git diff` from merging unread. Use `Follows #<N>`, never `Closes`:
+keeps a push that lands after the commit's check from merging unread. Use `Follows #<N>`, never `Closes`:
 the issue is closed already. A comment-only diff needs no test and skips
 `polish-pr`; one that touches anything but comments stops the run.
 
@@ -749,8 +770,8 @@ names a remote branch as left behind only while
 `git ls-remote --exit-code --heads origin 'refs/heads/docs/<short-slug>'` still
 finds it, since GitHub may have deleted it on merge.
 
-In stop-before-merge mode, run the block through `gh pr create`, the
-comments-only check included, then skip the CI wait, the merge and the
+In stop-before-merge mode, run the block through `gh pr create`, the clean
+tree and every diff check included, then skip the CI wait, the merge and the
 checkout of `<default>`, and end `ready` as a Stage 6 PR.
 
 ## Report
