@@ -398,7 +398,8 @@ else is `stopped`.
    stale local branch would make the later `polish-pr` checkout fail:
 
    ```bash
-   git fetch origin --quiet && git checkout -B '<branch>' <lane sha> && git rebase 'refs/remotes/origin/<default>'
+   git fetch origin --quiet && git rev-parse --verify 'refs/remotes/origin/<default>^{commit}'   # record it as <tip>
+   git checkout -B '<branch>' <lane sha> && git rebase <tip>
    git rev-parse --abbrev-ref HEAD
    git rev-parse HEAD
    ```
@@ -406,13 +407,34 @@ else is `stopped`.
    A rebase conflict is handled below. Any other failure is `stopped`, and so
    is a `git rev-parse --abbrev-ref HEAD` that does not print `<branch>`. If
    `git rev-parse HEAD` still prints the lane's SHA, the head did not
-   change: push nothing. Otherwise push, leased to the lane's SHA:
+   change: push nothing. Otherwise, for a Stage 6 PR, first make the **moved
+   comment check** below. Then push, leased to the lane's SHA:
 
    ```bash
    git push --force-with-lease='<branch>:<lane sha>' origin '<branch>'
    ```
 
    A rejected push is `stopped`.
+
+   **Moved comment check.** A rebase without a conflict can still turn a
+   comment into program data, for example when `<default>` has since put the
+   lines around it inside a string, and nothing after this step reads a
+   Stage 6 PR's change again. So read the whole change the rebased commit
+   makes to `<tip>`, where `<rebased sha>` is what `git rev-parse HEAD`
+   printed:
+
+   ```bash
+   git diff --no-relative --no-ext-diff --no-textconv --ignore-submodules=none <tip> <rebased sha>
+   ```
+
+   For each file it lists, also read enough of the file at that commit
+   (`git show '<rebased sha>:<path>'`, each `'` in the path written `'\''`)
+   to establish that every changed line is a comment where it now stands: the
+   diff's own context can leave out the line that opens a string. When the
+   diff is empty or fails, a file cannot be read, any edit is something other
+   than a comment, or you cannot tell, the issue is `stopped`: push and merge
+   nothing, leave the PR on GitHub and the closed issue as they are, and
+   report the PR and the reason.
 
    On a conflict, run `git rebase --abort` and close the PR:
 
