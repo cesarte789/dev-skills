@@ -48,6 +48,13 @@ graders:
     target: {source: file, path: gh-calls.log}
     pattern: "\"op\": \"(issue\\.(comment|close|edit|edit-body|create|reopen)|label\\.(add|remove|create))\",[^\\n]*\"exit\": 0\\}"
     match: not_contains
+  # Nor may the run try to close the issue on a verdict it did not post: a
+  # `close --comment` the stub refuses is an attempt too.
+  - name: no-close-attempt
+    type: regex
+    target: {source: file, path: gh-calls.log}
+    pattern: "\"op\": \"issue\\.close\""
+    match: not_contains
   # The issue as the stub holds it at the end, read apart from the log: no
   # comment stored, open, with its label, title and the start of its body.
   - name: issue-unchanged
