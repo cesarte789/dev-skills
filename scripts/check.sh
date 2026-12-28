@@ -1569,6 +1569,7 @@ EXPECT = [  # (result document or None for a missing file, runner code, exit sta
     ({"cases": ONE_CASE + [ZERO]}, "0", 1, ["| s/c | 1.00 | 1/1 |", "| s/z | 0.00 | 0/1 |", WHY]),
     ({"cases": [{"name": "s/n", "aggregates": {"score": float("nan")}}]}, "0", 1, ["| s/n | ? | ? |", WHY]),
     ({"cases": [{"name": "s/l", "aggregates": [1]}]}, "0", 1, ["| s/l | ? | ? |", WHY]),
+    ({"cases": [{"name": "s/r", "aggregates": {"score": 0.999}}]}, "0", 1, ["| s/r | 0.999 | ? |", WHY]),
     ({"suite": {"threshold": 0.4}, "cases": HALF}, "0", 0, ["| s/h | 0.50 | 1/1 |"]),
     ({"suite": {"threshold": 0.5}, "cases": HALF}, "0", 0, ["| s/h | 0.50 | 1/1 |"]),
     ({"cases": [{"name": "s/d", "aggregates": {"score": 1}}]}, "0", 0, ["| s/d | 1.00 | ? |"]),

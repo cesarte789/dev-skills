@@ -79,6 +79,14 @@ def run_score(run):
     return graded(run) if score is None else score
 
 
+def score_cell(score, threshold):
+    """Two decimals, or every digit when rounding would show it on the other side of the threshold."""
+    if score is None:
+        return "?"
+    text = f"{score:.2f}"
+    return text if (float(text) >= threshold) == (score >= threshold) else str(score)
+
+
 def cell(text):
     return str(text).replace("|", "\\|").replace("\n", " ")
 
@@ -139,7 +147,7 @@ def summary(doc, code, glob):
             passed = f"{sum(s >= threshold for s in scores)}/{len(runs)}"
         else:
             passed = f"?/{len(runs)}" if runs else "?"
-        lines.append(f"| {cell(case.get('name', '?'))} | {'?' if score is None else f'{score:.2f}'} | {passed} |")
+        lines.append(f"| {cell(case.get('name', '?'))} | {score_cell(score, threshold)} | {passed} |")
     stopped = stop_line(doc, code, below)
     if stopped:
         lines += ["", stopped + (" The scores above are partial." if early(doc, code) else "")]
