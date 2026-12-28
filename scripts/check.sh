@@ -1558,12 +1558,14 @@ ONE_CASE = [{"name": "s/c", "aggregates": {"score": 1}, "arms": {"with": [{"scor
 ZERO = {"name": "s/z", "aggregates": {"score": 0}, "arms": {"with": [{"score": 0}]}}
 HALF = [{"name": "s/h", "aggregates": {"score": 0.5}, "arms": {"with": [{"score": 0.5}]}}]
 WHY = "no usable score or scored below the threshold"
-EXPECT = [  # (result document or None for a missing file, runner code, exit status[, text the summary must hold])
-    ({"cases": []}, "0", 1),
-    ({"partial": True, "partialReason": "interrupted", "cases": []}, "0", 1),
-    ({"partial": True, "partialReason": "cost_ceiling", "cases": ONE_CASE}, "0", 1),
-    (None, "0", 1),
-    ({"cases": ONE_CASE}, "0", 0),
+EXPECT = [  # (result document or None for a missing file, runner code, exit status, text the summary must hold)
+    ({"cases": []}, "0", 1, ["No case ran under `--case` ` * `"]),
+    ({"partial": True, "partialReason": "interrupted", "cases": []}, "0", 1,
+     ["Stopped early: the run was interrupted.", "nothing was evaluated"]),
+    ({"partial": True, "partialReason": "cost_ceiling", "cases": ONE_CASE}, "0", 1,
+     ["| s/c | 1.00 | 1/1 |", "Stopped early: the --max-cost-usd ceiling was hit"]),
+    (None, "0", 1, ["No readable result: the runner exited with code 0"]),
+    ({"cases": ONE_CASE}, "0", 0, ["| s/c | 1.00 | 1/1 |"]),
     ({"cases": [{}]}, "0", 1, ["| ? | ? | ? |", WHY]),
     ({"cases": [ZERO]}, "0", 1, ["| s/z | 0.00 | 0/1 |", WHY]),
     ({"cases": ONE_CASE + [ZERO]}, "0", 1, ["| s/c | 1.00 | 1/1 |", "| s/z | 0.00 | 0/1 |", WHY]),
@@ -1577,7 +1579,7 @@ EXPECT = [  # (result document or None for a missing file, runner code, exit sta
 ]
 failed = False
 with tempfile.TemporaryDirectory() as tmp:
-    for i, (doc, code, want, *texts) in enumerate(EXPECT):
+    for i, (doc, code, want, texts) in enumerate(EXPECT):
         path = os.path.join(tmp, f"{i}.json")
         if doc is not None:
             with open(path, "w", encoding="utf-8") as f:
@@ -1585,7 +1587,7 @@ with tempfile.TemporaryDirectory() as tmp:
         run = subprocess.run([sys.executable, "-I", "scripts/eval-summary.py", path, code, "*"],
                              stdout=subprocess.PIPE, encoding="utf-8")
         got = run.returncode
-        for text in texts[0] if texts else []:
+        for text in texts:
             if text not in run.stdout:
                 print(f"error: scripts/eval-summary.py does not print {text!r} on {json.dumps(doc)} "
                       f"with runner code {code}", file=sys.stderr)
