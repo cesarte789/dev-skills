@@ -19,11 +19,13 @@ false`). A run with none of these shows `?` for the runs passed rather than a
 guess. Unknown fields are ignored, as the format asks.
 
 Exits 1 when no case matched the glob, or when the runner exited 0 although the
-result is partial or nothing was evaluated (no case ran, or no readable result),
-so the job can never pass on an empty or partial run; any other failure is
-already the eval step's own.
+result is partial, nothing was evaluated (no case ran, or no readable result), or
+a case has no finite aggregate score or one below the threshold, so the job can
+never pass on an empty, partial or failing run; any other failure is already the
+eval step's own.
 """
 import json
+import math
 import re
 import sys
 
@@ -41,7 +43,10 @@ SIGNALS = {
 
 
 def number(value):
-    return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+    """The value when it is a finite number, else None: json.load accepts NaN and Infinity."""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def graded(run):
@@ -74,6 +79,14 @@ def run_score(run):
     return graded(run) if score is None else score
 
 
+def score_cell(score, threshold):
+    """Two decimals, or every digit when rounding would show it on the other side of the threshold."""
+    if score is None:
+        return "?"
+    text = f"{score:.2f}"
+    return text if (float(text) >= threshold) == (score >= threshold) else str(score)
+
+
 def cell(text):
     return str(text).replace("|", "\\|").replace("\n", " ")
 
@@ -100,6 +113,9 @@ def stop_line(doc, code, below):
         return ("The runner exited with code 1, though no case scored below the threshold: a case file "
                 "failed to load, a run could not start, or a run ended on an API error. The eval step's "
                 "log says which.")
+    if code == 0 and below:
+        return ("The runner exited with code 0, though a case above has no usable score or scored below the "
+                "threshold, so this summary fails the job.")
     if isinstance(code, int) and code not in (0, 1):
         return f"The runner exited with code {code}."
     return None
@@ -121,7 +137,8 @@ def summary(doc, code, glob):
     below = False
     for case in cases:
         case = case if isinstance(case, dict) else {}
-        score = number((case.get("aggregates") or {}).get("score"))
+        aggregates = case.get("aggregates")
+        score = number(aggregates.get("score")) if isinstance(aggregates, dict) else None
         below = below or score is None or score < threshold
         runs = ((case.get("arms") or {}).get("with")) or []
         runs = runs if isinstance(runs, list) else []
@@ -130,11 +147,11 @@ def summary(doc, code, glob):
             passed = f"{sum(s >= threshold for s in scores)}/{len(runs)}"
         else:
             passed = f"?/{len(runs)}" if runs else "?"
-        lines.append(f"| {cell(case.get('name', '?'))} | {'?' if score is None else f'{score:.2f}'} | {passed} |")
+        lines.append(f"| {cell(case.get('name', '?'))} | {score_cell(score, threshold)} | {passed} |")
     stopped = stop_line(doc, code, below)
     if stopped:
         lines += ["", stopped + (" The scores above are partial." if early(doc, code) else "")]
-    return lines, 1 if code == 0 and early(doc, code) else 0
+    return lines, 1 if code == 0 and (below or early(doc, code)) else 0
 
 
 def main():

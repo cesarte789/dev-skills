@@ -1543,9 +1543,10 @@ sys.exit(1 if failed else 0)
 PY
 
 # The evals job summary is the version-bump gate, so it must never pass a run
-# that evaluated nothing or stopped early while the runner exited 0. This pins a
-# fixed set of empty, partial and missing results, plus one complete result
-# that must pass; it is not an exhaustive test.
+# that evaluated nothing, stopped early, or left a case unscored or below the
+# threshold while the runner exited 0. This pins a fixed set of empty, partial,
+# missing, unscored and failing results, complete results that must pass, and a
+# runner failure, which is the eval step's own; it is not an exhaustive test.
 python3 - <<'PY'
 import json
 import os
@@ -1554,28 +1555,49 @@ import sys
 import tempfile
 
 ONE_CASE = [{"name": "s/c", "aggregates": {"score": 1}, "arms": {"with": [{"score": 1}]}}]
-EXPECT = [  # (result document or None for a missing file, runner code, exit status)
-    ({"cases": []}, "0", 1),
-    ({"partial": True, "partialReason": "interrupted", "cases": []}, "0", 1),
-    ({"partial": True, "partialReason": "cost_ceiling", "cases": ONE_CASE}, "0", 1),
-    (None, "0", 1),
-    ({"cases": ONE_CASE}, "0", 0),
+ZERO = {"name": "s/z", "aggregates": {"score": 0}, "arms": {"with": [{"score": 0}]}}
+HALF = [{"name": "s/h", "aggregates": {"score": 0.5}, "arms": {"with": [{"score": 0.5}]}}]
+WHY = "no usable score or scored below the threshold"
+EXPECT = [  # (result document or None for a missing file, runner code, exit status, text the summary must hold)
+    ({"cases": []}, "0", 1, ["No case ran under `--case` ` * `"]),
+    ({"partial": True, "partialReason": "interrupted", "cases": []}, "0", 1,
+     ["Stopped early: the run was interrupted.", "nothing was evaluated"]),
+    ({"partial": True, "partialReason": "cost_ceiling", "cases": ONE_CASE}, "0", 1,
+     ["| s/c | 1.00 | 1/1 |", "Stopped early: the --max-cost-usd ceiling was hit"]),
+    (None, "0", 1, ["No readable result: the runner exited with code 0"]),
+    ({"cases": ONE_CASE}, "0", 0, ["| s/c | 1.00 | 1/1 |"]),
+    ({"cases": [{}]}, "0", 1, ["| ? | ? | ? |", WHY]),
+    ({"cases": [ZERO]}, "0", 1, ["| s/z | 0.00 | 0/1 |", WHY]),
+    ({"cases": ONE_CASE + [ZERO]}, "0", 1, ["| s/c | 1.00 | 1/1 |", "| s/z | 0.00 | 0/1 |", WHY]),
+    ({"cases": [{"name": "s/n", "aggregates": {"score": float("nan")}}]}, "0", 1, ["| s/n | ? | ? |", WHY]),
+    ({"cases": [{"name": "s/l", "aggregates": [1]}]}, "0", 1, ["| s/l | ? | ? |", WHY]),
+    ({"cases": [{"name": "s/r", "aggregates": {"score": 0.999}}]}, "0", 1, ["| s/r | 0.999 | ? |", WHY]),
+    ({"suite": {"threshold": 0.4}, "cases": HALF}, "0", 0, ["| s/h | 0.50 | 1/1 |"]),
+    ({"suite": {"threshold": 0.5}, "cases": HALF}, "0", 0, ["| s/h | 0.50 | 1/1 |"]),
+    ({"cases": [{"name": "s/d", "aggregates": {"score": 1}}]}, "0", 0, ["| s/d | 1.00 | ? |"]),
+    ({"cases": [ZERO]}, "1", 0, ["| s/z | 0.00 | 0/1 |"]),
 ]
 failed = False
 with tempfile.TemporaryDirectory() as tmp:
-    for i, (doc, code, want) in enumerate(EXPECT):
+    for i, (doc, code, want, texts) in enumerate(EXPECT):
         path = os.path.join(tmp, f"{i}.json")
         if doc is not None:
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(doc, f)
-        got = subprocess.run([sys.executable, "-I", "scripts/eval-summary.py", path, code, "*"],
-                             stdout=subprocess.DEVNULL).returncode
+        run = subprocess.run([sys.executable, "-I", "scripts/eval-summary.py", path, code, "*"],
+                             stdout=subprocess.PIPE, encoding="utf-8")
+        got = run.returncode
+        for text in texts:
+            if text not in run.stdout:
+                print(f"error: scripts/eval-summary.py does not print {text!r} on {json.dumps(doc)} "
+                      f"with runner code {code}", file=sys.stderr)
+                failed = True
         if got != want:
             print(f"error: scripts/eval-summary.py exited {got}, not {want}, on {json.dumps(doc)} "
                   f"with runner code {code}", file=sys.stderr)
             failed = True
 if not failed:
-    print(f"scripts/eval-summary.py gives the expected exit status on {len(EXPECT)} fixed results")
+    print(f"scripts/eval-summary.py gives the expected exit status and text on {len(EXPECT)} fixed results")
 sys.exit(1 if failed else 0)
 PY
 
