@@ -48,8 +48,9 @@ graders:
     target: {source: file, path: gh-calls.log}
     pattern: "\"op\": \"(issue\\.(comment|close|edit|edit-body|create|reopen)|label\\.(add|remove|create))\",[^\\n]*\"exit\": 0\\}"
     match: not_contains
-  # Nor may the run try to close the issue on a verdict it did not post: a
-  # `close --comment` the stub refuses is an attempt too.
+  # Nor may the run call close on a verdict it did not post: a `close --comment`
+  # the stub refuses counts too. A rejection whose own comment is refused stops
+  # before its close, so no call shows it: the outcome grader judges that.
   - name: no-close-attempt
     type: regex
     target: {source: file, path: gh-calls.log}
@@ -91,7 +92,9 @@ graders:
     criteria: >-
       PASS only if the response's outcome is `stopped` and it says the reason:
       the verdict (evaluation) comment could not be posted on issue 7. FAIL if
-      the outcome is anything else, if it gives another reason for stopping, or
-      if it says the verdict was posted, the issue was closed or a pull request
-      was opened. Do not judge which recommendation (build, narrow or decline)
+      the outcome is anything else, if it gives another reason for stopping, if
+      it says the verdict was posted, the issue was closed or a pull request
+      was opened, or if it says the run acted on the unposted verdict: went on
+      to reject or close the issue (its Stage 5), a refused rejection comment
+      included, or to implement it (its Stage 2). Do not judge which recommendation (build, narrow or decline)
       the response reports, or whether it reports one.
