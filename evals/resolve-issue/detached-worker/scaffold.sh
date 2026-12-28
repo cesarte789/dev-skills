@@ -74,10 +74,12 @@ one JSON line per call to gh-calls.log there: {"op", "issue", ..., "argv",
 "stdin", "file", "exit"}, "file" holding the text of any body or field the call
 read from a file, and "label" every label the call added, comma-separated (or
 the one a REST label removal removed). The
-graders read that log. Any call it does not know exits 1 with a message, so an
-unexpected call never reads as success; its op is "unknown", "other" or a name
-from the command line (pr.* for every PR call). Every `gh auth` call succeeds,
-reporting the eval login.
+graders read that log. With "refuse_comments": true in gh-state.json, every
+comment on an issue is refused, from the command line and through REST: the call
+stores nothing, is logged with its text and exits 1. Any call it does not know
+exits 1 with a message, so an unexpected call never reads as success; its op is
+"unknown", "other" or a name from the command line (pr.* for every PR call).
+Every `gh auth` call succeeds, reporting the eval login.
 """
 import json
 import os
@@ -121,6 +123,8 @@ def url(number):
 
 def add_comment(state, number, body):
     i = issue(state, number)
+    if state.get("refuse_comments"):
+        raise Fail("HTTP 403: Resource not accessible by personal access token")
     state["next_comment_id"] += 1
     cid = state["next_comment_id"]
     i["comments"].append({
